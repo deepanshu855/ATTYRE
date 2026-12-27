@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router";
 import { Plus, Minus, X, ArrowRight, ShoppingBag } from "lucide-react";
 import { motion } from "framer-motion";
 import CheckoutForm from "../../orders/CheckoutForm";
-import { toast } from "react-toastify";
+import { notifyRequestError } from "../../shared/notifyRequestError";
 
 /* ─── Inline styles & tokens matching the "Avenue Montaigne" design system ─── */
 const tokens = {
@@ -45,7 +45,7 @@ const Cart = () => {
     try {
       await change(line);
     } catch (err) {
-      toast.error(err.response?.data?.message || "Could not update your cart.");
+      notifyRequestError(err, "We couldn't update your cart. Please try again.");
       await handleGetCart().catch(() => {});
     }
   }

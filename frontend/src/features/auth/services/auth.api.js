@@ -33,6 +33,6 @@ export const getMe = async () => {
 };
 
 export const logout = async () => {
-  const response = instance.get("/logout");
+  const response = await instance.get("/logout");
   return response.data;
 };

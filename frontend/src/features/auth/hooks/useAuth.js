@@ -2,24 +2,7 @@ import { register, login, getMe, logout } from "../services/auth.api.js";
 import { useDispatch } from "react-redux";
 import { setUser, setLoading, setError } from "../auth.slice.js";
 import { toast } from "react-toastify";
-
-const showToast = (message, type = "success") => {
-  toast[type](message, {
-    style: {
-      backgroundColor: "#fbf9f5",
-      color: "#1b1c1a",
-      fontFamily: "'Inter', sans-serif",
-      fontSize: "13px",
-      fontWeight: "500",
-      border: `1px solid ${type === "error" ? "#ffdad6" : "#e4e2de"}`,
-      borderRadius: "8px",
-      boxShadow: "0 12px 24px -4px rgba(0,0,0,0.04)",
-    },
-    progressStyle: {
-      background: type === "error" ? "#ba1a1a" : "#060607"
-    }
-  });
-};
+import { notifyRequestError } from "../../shared/notifyRequestError";
 
 export const useAuth = () => {
   const dispatch = useDispatch();
@@ -41,11 +24,11 @@ export const useAuth = () => {
         isSeller,
       });
       dispatch(setUser(response.user));
-      showToast("Registration successful!", "success");
+      toast.success("Welcome to ATTYRE. Your account is ready.");
       return response.user;
     } catch (error) {
       dispatch(setError(error.message));
-      showToast(error.message || "Registration failed", "error");
+      notifyRequestError(error, "We couldn't create your account. Please try again.");
     } finally {
       dispatch(setLoading(false));
     }
@@ -56,11 +39,11 @@ export const useAuth = () => {
       dispatch(setLoading(true));
       const response = await login({ email, password });
       dispatch(setUser(response.user));
-      showToast("Logged in successfully", "success");
+      toast.success("Welcome back to ATTYRE.");
       return response.user;
     } catch (error) {
       dispatch(setError(error.message));
-      showToast(error.message || "Login failed", "error");
+      notifyRequestError(error, "We couldn't sign you in. Please try again.");
     } finally {
       dispatch(setLoading(false));
     }
@@ -82,10 +65,10 @@ export const useAuth = () => {
     try {
       const data = await logout();
       dispatch(setUser(null));
-      showToast("Logged out successfully", "success");
+      toast.success("You're signed out.");
       return data;
     } catch (error) {
-      showToast(error.message || "Logout failed", "error");
+      notifyRequestError(error, "We couldn't sign you out. Please try again.");
     }
   };
 

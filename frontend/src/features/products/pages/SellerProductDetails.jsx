@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDropzone } from "react-dropzone";
+import { toast } from "react-toastify";
 
 const tokens = {
   surface: "#fbf9f6",
@@ -95,7 +96,7 @@ const SellerProductDetails = () => {
     e.preventDefault();
 
     if (images.length === 0) {
-      alert("At least one image is required.");
+      toast.error("Add at least one image for this variant.");
       return;
     }
 

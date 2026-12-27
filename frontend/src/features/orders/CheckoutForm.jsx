@@ -45,10 +45,10 @@ export default function CheckoutForm({ unavailable }) {
           try {
             const result = await verifyPaymentOrder(payment);
             if (result.cart) dispatch(setCart(result.cart));
-            if (result.status === "paid") toast.success("Your order is confirmed.");
-            else toast.info("Check My orders for your payment status.");
+            if (result.status === "paid") toast.success("Order confirmed. Thank you for shopping with ATTYRE.");
+            else toast.info("View your payment status in My orders.");
           } catch {
-            toast.info("Payment confirmation is pending. Check its status in My orders before paying again.");
+            toast.info("Payment confirmation is pending. Check My orders before paying again.");
           }
           navigate("/orders");
         },

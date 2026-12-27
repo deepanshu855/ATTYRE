@@ -17,24 +17,7 @@ import {
 } from "../state/product.slice.js";
 import { useDispatch } from "react-redux";
 import { toast } from "react-toastify";
-
-const showToast = (message, type = "success") => {
-  toast[type](message, {
-    style: {
-      backgroundColor: "#fbf9f5",
-      color: "#1b1c1a",
-      fontFamily: "'Inter', sans-serif",
-      fontSize: "13px",
-      fontWeight: "500",
-      border: `1px solid ${type === "error" ? "#ffdad6" : "#e4e2de"}`,
-      borderRadius: "8px",
-      boxShadow: "0 12px 24px -4px rgba(0,0,0,0.04)",
-    },
-    progressStyle: {
-      background: type === "error" ? "#ba1a1a" : "#060607"
-    }
-  });
-};
+import { notifyRequestError } from "../../shared/notifyRequestError";
 
 export const useProducts = () => {
   const dispatch = useDispatch();
@@ -42,10 +25,10 @@ export const useProducts = () => {
   const handleCreateProduct = async (formData) => {
     try {
       const data = await createProduct(formData);
-      showToast("Product created successfully", "success");
+      toast.success("Product added to your collection.");
       return data.product;
     } catch (error) {
-      showToast(error.message || "Failed to create product", "error");
+      notifyRequestError(error, "We couldn't add this product to your collection.");
       throw error;
     }
   };
@@ -73,10 +56,10 @@ export const useProducts = () => {
     try {
       const data = await addProductVariant(productId, formData);
       dispatch(setProduct(data.product));
-      showToast("Variant added successfully", "success");
+      toast.success("Variant added.");
       return data.product;
     } catch (error) {
-      showToast(error.message || "Failed to add variant", "error");
+      notifyRequestError(error, "We couldn't add this variant.");
       throw error;
     }
   };
@@ -85,10 +68,10 @@ export const useProducts = () => {
     try {
       const data = await deleteProduct(productId);
       dispatch(setDeleteProduct(productId));
-      showToast("Product deleted successfully", "success");
+      toast.success("Product removed from your collection.");
       return data;
     } catch (error) {
-      showToast(error.message || "Failed to delete product", "error");
+      notifyRequestError(error, "We couldn't remove this product.");
       throw error;
     }
   };
@@ -96,10 +79,10 @@ export const useProducts = () => {
   const handleDeleteVariant= async (productId, variantId)=> {
     try {
       const data= await deleteVariant(productId, variantId);
-      showToast("Variant deleted successfully", "success");
+      toast.success("Variant removed.");
       return data
     } catch (error) {
-      showToast(error.message || "Failed to delete variant", "error");
+      notifyRequestError(error, "We couldn't remove this variant.");
       throw error;
     }
   }

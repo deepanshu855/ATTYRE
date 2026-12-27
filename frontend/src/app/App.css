@@ -54,3 +54,53 @@ input[type="number"]::-webkit-outer-spin-button {
 input[type="number"] {
   -moz-appearance: textfield;
 }
+
+.attyre-notifications {
+  --toastify-color-light: #fbf9f6;
+  --toastify-text-color-light: #1b1c1a;
+  --toastify-font-family: "Inter", sans-serif;
+  --toastify-toast-width: 22rem;
+  --toastify-toast-padding: 1rem 2.75rem 1rem 1rem;
+  --toastify-toast-bd-radius: 3px;
+  --toastify-toast-shadow: 0 8px 24px rgb(27 28 26 / 10%);
+}
+
+.attyre-notifications .attyre-toast {
+  --accent: #745a27;
+  border: 1px solid #d0c5b5;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--toastify-toast-bd-radius);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.attyre-toast.Toastify__toast--success { --accent: #51664d; }
+.attyre-toast.Toastify__toast--error { --accent: #994932; }
+.attyre-toast .Toastify__toast-icon svg { fill: var(--accent); }
+.attyre-toast .Toastify__progress-bar { background: var(--accent); }
+.attyre-toast .Toastify__progress-bar--wrp { height: 2px; }
+.attyre-toast .Toastify__close-button {
+  color: #4d463a;
+  opacity: 1;
+  padding: 0.3rem;
+}
+.attyre-toast .Toastify__close-button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+@media (max-width: 480px) {
+  .attyre-notifications.Toastify__toast-container {
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    top: max(12px, env(safe-area-inset-top));
+    width: auto;
+    gap: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attyre-notifications .Toastify--animate,
+  .attyre-notifications .Toastify--animate-icon {
+    animation-duration: 1ms;
+  }
+}

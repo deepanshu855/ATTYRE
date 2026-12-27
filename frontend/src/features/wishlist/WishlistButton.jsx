@@ -2,6 +2,7 @@ import { Heart } from "lucide-react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import { notifyRequestError } from "../shared/notifyRequestError";
 import { buyerId, useGetWishlistQuery, useSetSavedMutation } from "./wishlist.api";
 
 export default function WishlistButton({ product, compact = false }) {
@@ -23,9 +24,9 @@ export default function WishlistButton({ product, compact = false }) {
     }
     try {
       await setSaved({ userId, productId: product._id, saved: !saved }).unwrap();
-      toast.success(saved ? "Removed from wishlist." : "Saved to wishlist.");
+      toast.success(saved ? "Removed from your wishlist." : "Saved to your wishlist.");
     } catch (err) {
-      toast.error(err.data?.message || "Your wishlist could not be updated.");
+      notifyRequestError(err, "We couldn't update your wishlist. Please try again.");
     }
   }
   return (
