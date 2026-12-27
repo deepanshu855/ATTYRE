@@ -94,7 +94,7 @@ const ProductDetails = () => {
     if (!product?.variants || product.variants.length === 0) return null;
 
     // IF NOTHING IS SELECTED, return null
-    if (Object.keys(selectedAttributes).length === 0) return null;
+    if (Object.keys(selectedAttributes).length === 0) return product.variants.find(v => !Object.keys(v.attributes ?? {}).length) ?? null;
 
     // Find exact match
     return (
@@ -205,8 +205,7 @@ const ProductDetails = () => {
       navigate("/login");
       return;
     }
-    await handleAddItemToCart({ productId, variantId });
-    navigate("/cart");
+    if (await handleAddItemToCart({ productId, variantId })) navigate("/cart");
   };
 
   return (
@@ -393,6 +392,7 @@ const ProductDetails = () => {
               {/* Action Buttons */}
               <div className="flex flex-col gap-4">
                 <button
+                  disabled={stock <= 0}
                   onClick={() => {
                     handleAddToCart(product._id, selectedVariant?._id);
                   }}
@@ -413,9 +413,10 @@ const ProductDetails = () => {
                     strokeWidth={1.5}
                     className="group-hover:-translate-y-1 transition-transform duration-300"
                   />
-                  Add to Cart
+                  {stock > 0 ? "Add to Cart" : "Out of stock"}
                 </button>
                 <button
+                  disabled={stock <= 0}
                   onClick={() => {
                     handleBuyNow(product._id, selectedVariant?._id);
                   }}

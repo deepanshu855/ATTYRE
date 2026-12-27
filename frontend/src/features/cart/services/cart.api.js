@@ -6,7 +6,7 @@ const instance = axios.create({
 });
 
 export const addItemToCart = async ({ productId, variantId }) => {
-  const response = instance.post(`/add/${productId}/${variantId}`, {
+  const response = await instance.post(`/add/${productId}/${variantId}`, {
     quantity: 1,
   });
   return response.data;
@@ -37,8 +37,8 @@ export const deleteItemInCart = async ({ productId, variantId }) => {
   return response.data;
 };
 
-export const createOrder = async () => {
-  const response = await instance.post("/payment/create/order");
+export const createOrder = async (shipping) => {
+  const response = await instance.post("/payment/create/order", { shipping });
   return response.data;
 };
 

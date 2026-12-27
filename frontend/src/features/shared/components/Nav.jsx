@@ -112,6 +112,8 @@ const Nav = () => {
               )}
             </div>
 
+            {user?.role === "buyer" && <Link to="/orders" className="text-[10px] uppercase tracking-widest">My orders</Link>}
+
             {/* Cart */}
             {user?.role !== "seller" && (
               <Link to="/cart" className="transition-opacity hover:opacity-60 relative" style={{ color: tokens.onSurface }}>
@@ -195,6 +197,7 @@ const Nav = () => {
               </div>
             )}
 
+            {user?.role === "buyer" && <Link to="/orders" onClick={() => setIsMobileMenuOpen(false)} className="text-[10px] uppercase tracking-widest">My orders</Link>}
             {user ? (
               <button onClick={() => { logoutSubmit(); setIsMobileMenuOpen(false); }} className="text-[10px] uppercase tracking-[0.2em] font-medium flex items-center gap-4" style={{ color: tokens.onSurface }}>
                 <LogOut size={16} strokeWidth={1.5} /> Logout

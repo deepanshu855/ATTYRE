@@ -1,16 +1,10 @@
-import {
-  setCart,
-  incrementCartItem,
-  decrementCartItem,
-} from "../state/cart.slice";
+import { setCart } from "../state/cart.slice";
 import {
   addItemToCart,
   getCart,
   incrementQuantity,
   decrementQuantity,
   deleteItemInCart,
-  createOrder,
-  verifyPaymentOrder,
 } from "../services/cart.api";
 import { useDispatch } from "react-redux";
 import { toast } from "react-toastify";
@@ -43,8 +37,8 @@ export const useCart = () => {
       showToast("Product added to cart", "success");
       return data.cart;
     } catch (error) {
-      // showToast(error.message || "Failed to add product", "error");
-      throw error;
+      showToast(error.response?.data?.message || "Failed to add product", "error");
+      return null;
     }
   };
 
@@ -78,37 +72,11 @@ export const useCart = () => {
     }
   };
 
-  const handleCreateCartOrder = async () => {
-    const data = await createOrder();
-    return data;
-  };
-
-  const handleVerifyPaymentOrder = async ({
-    razorpay_order_id,
-    razorpay_payment_id,
-    razorpay_signature,
-  }) => {
-    try {
-      const data = await verifyPaymentOrder({
-        razorpay_order_id,
-        razorpay_payment_id,
-        razorpay_signature,
-      });
-      showToast("Order successful", "success");
-      return data;
-    } catch (error) {
-      showToast(error.message || "Payment verification failed", "error");
-      throw error;
-    }
-  };
-
   return {
     handleAddItemToCart,
     handleGetCart,
     handleIncrementItemQuantity,
     handleDecrementItemQuantity,
     handleDeleteItemInCart,
-    handleCreateCartOrder,
-    handleVerifyPaymentOrder,
   };
 };

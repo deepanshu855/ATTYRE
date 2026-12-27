@@ -1,86 +1,17 @@
-import mongoose from "mongoose";
 import cartModel from "../models/cart.model.js";
 
-export const getCartDetails = async (userId) => {
+export async function getCartDetails(user, session = null) {
+  const cart = await cartModel.findOne({ user }).session(session).populate({
+    path: "items.product",
+    transform: (product, id) => product ?? { _id: id, title: "Unavailable product" },
+  }).lean();
+  if (!cart) return { user, items: [], total: 0 };
 
-  const cart = (await cartModel.aggregate([
-    [
-      {
-        $match: {
-          user: new mongoose.Types.ObjectId(userId),
-        },
-      },
-      {
-        $unwind: {
-          path: "$items",
-        },
-      },
-      {
-        $lookup: {
-          from: "products",
-          localField: "items.product",
-          foreignField: "_id",
-          as: "items.product",
-        },
-      },
-      {
-        $unwind: {
-          path: "$items.product",
-        },
-      },
-      {
-        $addFields: {
-          matchingVariant: {
-            $arrayElemAt: [
-              {
-                $filter: {
-                  input: "$items.product.variants",
-                  as: "variant",
-                  cond: { $eq: ["$$variant._id", "$items.variant"] },
-                },
-              },
-              0,
-            ],
-          },
-        },
-      },
-      {
-        $addFields: {
-          itemPrice: {
-            amount: {
-              $multiply: [
-                "$items.quantity",
-                {
-                  $ifNull: [
-                    "$matchingVariant.price.amount",
-                    "$items.product.price.amount",
-                  ],
-                },
-              ],
-            },
-            currency: {
-              $ifNull: [
-                "$matchingVariant.price.currency",
-                "$items.product.price.currency",
-              ],
-            },
-          },
-        },
-      },
-      {
-        $group: {
-          _id: "$_id",
-          user: { $first: "$user" },
-          total: {
-            $sum: "$itemPrice.amount",
-          },
-          items: {
-            $push: "$items",
-          },
-        },
-      },
-    ],
-  ]))[0];
-
-  return cart;
-};
+  let total = 0;
+  for (const item of cart.items) {
+    const variant = item.product?.variants?.find(v => v._id.equals(item.variant));
+    item.price = variant?.price ?? item.product?.price ?? item.price;
+    total += (item.price?.amount ?? 0) * item.quantity;
+  }
+  return { ...cart, total };
+}

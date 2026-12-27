@@ -2,17 +2,18 @@ import { Router } from "express";
 import { authenticateUser } from "../middlewares/auth.middleware.js";
 import {
   addItemToCart,
-  createCartOrder,
   decrementCartQuantity,
   deleteItemInCart,
   getCart,
   incrementCartQuantity,
-  verifyOrder,
 } from "../controllers/cart.controller.js";
 import {
   validateAddToCart,
   validateCartQuantity,
 } from "../validators/cart.validator.js";
+
+import { createCartOrder, verifyOrder } from "../controllers/order.controller.js";
+import { validateShipping } from "../validators/order.validator.js";
 
 const cartRouter = Router();
 
@@ -43,7 +44,7 @@ cartRouter.delete(
 );
 
 // Orders route.
-cartRouter.post("/payment/create/order", authenticateUser, createCartOrder);
+cartRouter.post("/payment/create/order", authenticateUser, validateShipping, createCartOrder);
 cartRouter.post("/payment/verify/order", authenticateUser, verifyOrder);
 
 export default cartRouter;

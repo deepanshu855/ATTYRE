@@ -4,7 +4,8 @@ import { useCart } from "../hooks/useCart.js";
 import { Link, useNavigate } from "react-router";
 import { Plus, Minus, X, ArrowRight, ShoppingBag } from "lucide-react";
 import { motion } from "framer-motion";
-import { useRazorpay } from "react-razorpay";
+import CheckoutForm from "../../orders/CheckoutForm";
+import { toast } from "react-toastify";
 
 /* ─── Inline styles & tokens matching the "Avenue Montaigne" design system ─── */
 const tokens = {
@@ -25,42 +26,29 @@ const tokens = {
 
 const Cart = () => {
   const cartItems = useSelector((state) => state.cart.items);
-  const user = useSelector((state) => state.auth.user);
+  const [checkout, setCheckout] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const {
     handleGetCart,
     handleIncrementItemQuantity,
     handleDecrementItemQuantity,
     handleDeleteItemInCart,
-    handleCreateCartOrder,
-    handleVerifyPaymentOrder
   } = useCart();
   const navigate = useNavigate();
 
-  /* Local quantity state — key: cartItem._id, value: number */
-  const [quantities, setQuantities] = useState({});
-  const { error, isLoading, Razorpay } = useRazorpay();
-
   useEffect(() => {
-    handleGetCart();
+    handleGetCart().catch(() => setLoadError(true)).finally(() => setLoading(false));
   }, []);
 
-  /* Sync local qty state when cartItems arrive */
-  useEffect(() => {
-    if (cartItems?.length) {
-      const initial = {};
-      cartItems.forEach((item) => {
-        initial[item._id] = item.quantity ?? 1;
-      });
-      setQuantities(initial);
+  async function changeQuantity(change, line) {
+    try {
+      await change(line);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Could not update your cart.");
+      await handleGetCart().catch(() => {});
     }
-  }, [cartItems]);
-
-  const changeQty = (id, delta) => {
-    setQuantities((prev) => ({
-      ...prev,
-      [id]: Math.max(1, (prev[id] ?? 1) + delta),
-    }));
-  };
+  }
 
   /* ─── Derived totals ─── */
   const cartTotal = useSelector((state) => state.cart.totalPrice);
@@ -85,7 +73,10 @@ const Cart = () => {
   const formatCurrency = (amount, currency = "INR") =>
     `${currency} ${Number(amount).toLocaleString("en-IN")}`;
 
-  /* ─── Empty state ─── */
+  const unavailable = cartItems.some(item => item.quantity > (getVariantDetails(item.product, item.variant)?.stock ?? 0));
+  const currency = cartItems[0]?.price?.currency;
+  if (loading || loadError) return <main className="p-12">{loadError ? "Your cart could not be loaded. Please refresh to retry." : "Loading cart…"}</main>;
+
   if (!cartItems?.length) {
     return (
       <>
@@ -151,57 +142,6 @@ const Cart = () => {
     );
   }
 
-  /* Razorpay checkout handler */
-  const handlePayment = async () => {
-    const response = await handleCreateCartOrder();
-    const order = response?.order;
-
-    if (!order) {
-      console.error("Order creation failed", response);
-      return;
-    }
-
-    const options = {
-      key: import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_test_TOSwDAWWZ3hlxi",
-      amount: order.amount, // Amount in paise
-      currency: order.currency,
-      name: "Snitch",
-      description: "Test Transaction",
-      order_id: order.id, // Generate order_id on server
-      handler: async (response) => {
-        try {
-          const data = await handleVerifyPaymentOrder({
-            razorpay_order_id: response.razorpay_order_id,
-            razorpay_payment_id: response.razorpay_payment_id,
-            razorpay_signature: response.razorpay_signature,
-          });
-          
-          if (data?.success) {
-            alert("Payment Verified and Successful!");
-            // Redirect to a success page or home
-            navigate("/");
-          } else {
-            alert("Payment Verification Failed!");
-          }
-        } catch (error) {
-          console.error("Payment Verification Error:", error);
-          alert("Payment Verification Failed! Please contact support.");
-        }
-      },
-      prefill: {
-        name: user?.fullName,
-        email: user?.email,
-        contact: user?.contact,
-      },
-      theme: {
-        color: tokens.primary,
-      },
-    };
-
-    const razorpayInstance = new Razorpay(options);
-    razorpayInstance.open();
-  };
-
   return (
     <>
       {/* Google Fonts */}
@@ -261,13 +201,13 @@ const Cart = () => {
                   const variantDetail = getVariantDetails(product, variantId);
                   const imageUrl = getDisplayImage(product, variantDetail);
                   const displayPrice = price; // From API response
-                  const qty = quantities[_id] ?? item.quantity ?? 1;
+                  const qty = item.quantity;
                   const attributes = variantDetail?.attributes ?? {};
-                  const stock = variantDetail?.stock;
+                  const stock = variantDetail?.stock ?? 0;
 
                   return (
                     <div
-                      key={_id}
+                      key={item._id}
                       className="flex gap-6 md:gap-8 p-6 md:p-8 transition-all duration-300"
                       style={{ backgroundColor: tokens.surfaceLow }}
                     >
@@ -361,9 +301,10 @@ const Cart = () => {
                             }}
                           >
                             <button
-                              id={`qty-dec-${_id}`}
+                              id={`qty-dec-${item._id}`}
+                              disabled={qty <= 1}
                               onClick={() => {
-                                handleDecrementItemQuantity({
+                                changeQuantity(handleDecrementItemQuantity, {
                                   productId: _id,
                                   variantId,
                                 });
@@ -384,9 +325,10 @@ const Cart = () => {
                               {qty}
                             </span>
                             <button
-                              id={`qty-inc-${_id}`}
+                              id={`qty-inc-${item._id}`}
+                              disabled={qty >= stock}
                               onClick={() =>
-                                handleIncrementItemQuantity({
+                                changeQuantity(handleIncrementItemQuantity, {
                                   productId: _id,
                                   variantId,
                                 })
@@ -404,7 +346,7 @@ const Cart = () => {
 
                           {/* Remove */}
                           <button
-                            id={`remove-${_id}`}
+                            id={`remove-${item._id}`}
                             onClick={() => {
                               handleDeleteItemInCart({
                                 productId: _id,
@@ -509,7 +451,7 @@ const Cart = () => {
                       className="text-[11px] uppercase tracking-[0.12em] font-medium"
                       style={{ color: tokens.onSurface }}
                     >
-                      {formatCurrency(subtotal)}
+                      {formatCurrency(subtotal, currency)}
                     </span>
                   </div>
 
@@ -564,11 +506,12 @@ const Cart = () => {
                     className="text-base uppercase tracking-[0.18em] font-medium"
                     style={{ color: tokens.onSurface }}
                   >
-                    {formatCurrency(subtotal)}
+                    {formatCurrency(subtotal, currency)}
                   </span>
                 </div>
 
-                {/* Primary CTA */}
+                {unavailable && <p role="alert" className="mb-4 text-sm">Update or remove unavailable quantities before checkout.</p>}
+                {checkout ? <CheckoutForm unavailable={unavailable} /> : (
                 <button
                   id="proceed-checkout"
                   className="w-full py-4 mb-3 flex items-center justify-center gap-3 text-[10px] uppercase tracking-[0.25em] font-bold transition-all duration-300 group"
@@ -584,7 +527,8 @@ const Cart = () => {
                     e.currentTarget.style.backgroundColor = tokens.onSurface;
                     e.currentTarget.style.color = tokens.surface;
                   }}
-                  onClick={handlePayment}
+                  disabled={unavailable}
+                  onClick={() => setCheckout(true)}
                 >
                   Proceed to Checkout
                   <ArrowRight
@@ -593,6 +537,8 @@ const Cart = () => {
                     className="transition-transform duration-300 group-hover:translate-x-1"
                   />
                 </button>
+
+                )}
 
                 {/* Secondary ghost CTA */}
                 <button

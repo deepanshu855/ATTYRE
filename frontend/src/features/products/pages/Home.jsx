@@ -198,7 +198,7 @@ const Home = () => {
                                         e.currentTarget.style.color = tokens.onSurface;
                                     }}
                                   >
-                                      Quick Add
+                                      {product.variants?.some(v => v.stock > 0) ? "Quick Add" : "Out of stock"}
                                   </button>
                               </div>
                           </div>
@@ -213,6 +213,7 @@ const Home = () => {
                                 }}
                               >
                                   {product.title}
+                                  {!product.variants?.some(v => v.stock > 0) && <span className="block text-xs text-[#7a6e63]">Out of stock</span>}
                               </h3>
                               <p 
                                 className="text-[11px] uppercase tracking-[0.2em] font-medium"
