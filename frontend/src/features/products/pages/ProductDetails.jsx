@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { useCart } from "../../cart/hooks/useCart.js";
 
+import WishlistButton from "../../wishlist/WishlistButton";
+
 const tokens = {
   surface: "#fbf9f6",
   surfaceLow: "#f5f3f0",
@@ -442,6 +444,7 @@ const ProductDetails = () => {
                   />
                   Buy Now
                 </button>
+                <WishlistButton product={product} />
               </div>
 
             </motion.div>

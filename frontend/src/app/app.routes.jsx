@@ -6,6 +6,7 @@ import Dashboard from "../features/products/pages/Dashboard";
 import Protected from "../features/auth/components/Protected";
 import Home from "../features/products/pages/Home";
 import ProductDetails from "../features/products/pages/ProductDetails";
+import Wishlist from "../features/wishlist/Wishlist";
 import Orders from "../features/orders/Orders";
 import Cart from "../features/cart/pages/Cart";
 import SellerProductDetails from "../features/products/pages/SellerProductDetails";
@@ -65,6 +66,7 @@ export const router = createBrowserRouter([
           },
         ],
       },
+      { path: "/wishlist", element: <Protected><Wishlist /></Protected> },
       { path: "/orders", element: <Protected><Orders /></Protected> },
       {
         path: "/cart",

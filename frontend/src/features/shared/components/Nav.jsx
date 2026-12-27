@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { Search, ShoppingCart, User, Menu, X, LayoutDashboard, PlusSquare, LogOut } from 'lucide-react';
+import { Search, Heart, ShoppingCart, User, Menu, X, LayoutDashboard, PlusSquare, LogOut } from 'lucide-react';
 import { setUser } from '../../auth/auth.slice';
 import { useAuth } from '../../auth/hooks/useAuth';
 
@@ -112,6 +112,7 @@ const Nav = () => {
               )}
             </div>
 
+            {user?.role === "buyer" && <Link to="/wishlist" aria-label="My wishlist" title="My wishlist"><Heart size={18} strokeWidth={1.5} /></Link>}
             {user?.role === "buyer" && <Link to="/orders" className="text-[10px] uppercase tracking-widest">My orders</Link>}
 
             {/* Cart */}
@@ -197,6 +198,7 @@ const Nav = () => {
               </div>
             )}
 
+            {user?.role === "buyer" && <Link to="/wishlist" onClick={() => setIsMobileMenuOpen(false)} className="text-[10px] uppercase tracking-widest">My wishlist</Link>}
             {user?.role === "buyer" && <Link to="/orders" onClick={() => setIsMobileMenuOpen(false)} className="text-[10px] uppercase tracking-widest">My orders</Link>}
             {user ? (
               <button onClick={() => { logoutSubmit(); setIsMobileMenuOpen(false); }} className="text-[10px] uppercase tracking-[0.2em] font-medium flex items-center gap-4" style={{ color: tokens.onSurface }}>

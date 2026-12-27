@@ -33,6 +33,7 @@ const userSchema = new mongoose.Schema(
       enum: ["buyer", "seller"],
       default: "buyer",
     },
+    wishlist: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: "product" }], select: false },
     googleId: {
       type: String,
       required: false,

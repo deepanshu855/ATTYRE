@@ -5,6 +5,8 @@ import { useSelector } from "react-redux";
 import { motion } from "framer-motion";
 import { ShoppingBag, ChevronLeft, ChevronRight } from "lucide-react";
 
+import WishlistButton from "../../wishlist/WishlistButton";
+
 const tokens = {
   surface: "#fbf9f6",
   surfaceLow: "#f5f3f0",
@@ -172,6 +174,7 @@ const SearchResult = () => {
                           </div>
                         )}
                         
+                        <WishlistButton product={product} compact />
                         {/* Hover Overlay */}
                         <div className="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
                         
