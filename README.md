@@ -7,7 +7,7 @@ ATTYRE is a full-stack fashion ecommerce app. Sellers build a catalog of product
 | Live storefront | _Add the live site URL here_ |
 | Loom walkthrough | _Add the Loom video URL here_ |
 
-[Features](#features) · [Tech stack](#tech-stack) · [Project structure](#project-structure) · [Run locally](#run-locally) · [Try a first purchase](#try-a-first-purchase) · [Build and test](#build-and-test)
+[Features](#features) · [Tech stack](#tech-stack) · [Project structure](#project-structure) · [Run locally](#run-locally) · [Try a first purchase](#try-a-first-purchase) · [Build and test](#build-and-test) · [Deployment](#deployment)
 
 ## Features
 
@@ -159,8 +159,44 @@ Run the following from the repository root.
 | `npm run preview --prefix frontend` | Preview the built frontend locally. Keep the API running for shopping features. |
 | `npm test --prefix backend` | Run integration tests against temporary local MongoDB replica sets with simulated payments. |
 
-The tests start their own `mongod` processes and supply their own credentials. Install the MongoDB server binary locally even if you use Atlas for development. Put `mongod` on your `PATH`, or set `TEST_MONGOD_BINARY` to its full executable path. The tests cover account-specific order history and wishlists, stock contention, repeated payment confirmation, refund handling, and cart edits during checkout.
+The tests start their own `mongod` processes and supply their own credentials. Install the MongoDB server binary locally even if you use Atlas for development. Put `mongod` on your `PATH`, or set `TEST_MONGOD_BINARY` to its full executable path. They exercise Google sign-in with simulated provider responses, the contact-index upgrade, production cookies, account-specific order history and wishlists, stock contention, repeated payment confirmation, refund handling, and cart edits during checkout.
 
 ## Deployment
 
-Serve `frontend/dist/` from a static host with a fallback to `index.html` for client-side routes. Forward `/api/*` on that origin to Express. The current Google sign-in handler redirects to the local storefront after authentication, so update that redirect for the live domain and register the deployed callback with Google before enabling live sign-in. [Google sign-in handler](backend/src/controllers/auth.controller.js)
+### 1. Create one HTTPS Node web service
+
+Connect this repository to a Node host and use the repository root as its working directory. Express serves the built React storefront and all `/api/*` endpoints on the same domain. Direct visits to `/product/:id`, `/cart`, and `/orders` load the storefront. Unknown API endpoints return a JSON 404.
+
+| Host setting | Value |
+| --- | --- |
+| Node runtime | Node.js 22.14 or later in the 22.x series |
+| Build command | `npm ci --prefix backend && npm ci --include=dev --prefix frontend && npm run build --prefix frontend` |
+| Start command | `npm start --prefix backend` |
+| Port | Express reads the host's `PORT` and defaults to `3000` locally. |
+
+### 2. Set the runtime environment
+
+Set the eight variables from [backend configuration](#3-configure-the-backend) in the host's environment settings. Use a transaction-capable MongoDB deployment, allow connections from the host, and provide the ImageKit keys used for product uploads. Set the following deployment values, replacing the example origin with your actual public domain.
+
+```dotenv
+NODE_ENV=production
+APP_ORIGIN=https://attyre.example
+RAZORPAY_KEY_ID=rzp_test_REPLACE_WITH_YOUR_TEST_KEY_ID
+RAZORPAY_KEY_SECRET=REPLACE_WITH_THE_MATCHING_TEST_KEY_SECRET
+RAZORPAY_WEBHOOK_SECRET=REPLACE_WITH_YOUR_TEST_WEBHOOK_SECRET
+```
+
+`APP_ORIGIN` is the storefront's HTTPS origin. It determines both the Google callback URL and the destination after sign-in. Leave it unset for the default two-server local setup. Authentication cookies are host-only, HTTP-only, and use `SameSite=Lax`. Production adds the `Secure` flag so the browser sends them over HTTPS.
+
+On startup the API connects to MongoDB before listening. For existing installations it creates a unique index covering supplied contact numbers, then retires the legacy `contact_1` index. The database user needs permission to create and drop indexes. This upgrade preserves user documents and allows multiple Google accounts without phone numbers.
+
+### 3. Connect Google and Razorpay
+
+- **Google** — In the Web application OAuth client, add the exact authorized redirect URI `https://attyre.example/api/auth/google/callback`. Keep the localhost callback if you also run the app locally. If the Google consent screen is in testing, add the accounts that will try the demo as test users. [Google OAuth setup](https://developers.google.com/identity/protocols/oauth2/web-server)
+- **Razorpay** — Switch the dashboard to **Test Mode**. Use the key pair from that mode and create a test webhook at `https://attyre.example/api/orders/webhook`. Subscribe to `payment.captured` and enter the same signing secret you set in `RAZORPAY_WEBHOOK_SECRET`. The signing secret is separate from the API key secret. [Razorpay webhook setup](https://razorpay.com/docs/webhooks/setup-edit-payments/)
+
+### 4. Verify the hosted demo
+
+1. Open `/products` directly and refresh. Check that `/api/products` returns catalog JSON on the same domain.
+2. Sign in with Google, refresh, and open **My orders**. Sign out and confirm that the protected page asks you to sign in again.
+3. Use an in-stock variant and complete a Razorpay **test** payment. Confirm the paid order appears, the purchased quantity leaves the cart, and the variant's stock decreases once. Check the test webhook's delivery result in Razorpay before sharing the live link.

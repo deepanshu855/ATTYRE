@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../hooks/useAuth.js";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate, useSearchParams } from "react-router-dom";
 import ContinueWithGoogle from "../components/ContinueWithGoogle.jsx";
 
 const tokens = {
@@ -23,7 +23,10 @@ const tokens = {
 
 function Login() {
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
+  const [searchParams] = useSearchParams();
+  const [error, setError] = useState(() => searchParams.get("google") === "failed"
+    ? "Google sign-in was not completed. Please try again or sign in with your email."
+    : "");
 
   const [formData, setFormData] = useState({
     email: "",

@@ -9,7 +9,7 @@ import path from "node:path";
 import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
 
-export async function openShop(t) {
+export async function openShop(t, environment = {}) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "attyre-test-"));
   const listener = net.createServer().listen(0, "127.0.0.1");
   await once(listener, "listening");
@@ -42,6 +42,7 @@ export async function openShop(t) {
     GOOGLE_CLIENT_ID: "test", GOOGLE_CLIENT_SECRET: "test",
     IMAGEKIT_PUBLIC_KEY: "test", IMAGEKIT_PRIVATE_KEY: "test",
     RAZORPAY_KEY_ID: "test", RAZORPAY_KEY_SECRET: randomUUID(), RAZORPAY_WEBHOOK_SECRET: randomUUID(),
+    NODE_ENV: "test", APP_ORIGIN: "", PORT: "3000", ...environment,
   });
   await mongoose.connect(process.env.MONGO_URI);
   const { default: app } = await import("../src/app.js");
@@ -61,5 +62,5 @@ export async function openShop(t) {
     const result = await response.text();
     return { status: response.status, data: response.headers.get("content-type")?.includes("json") ? JSON.parse(result) : result };
   }
-  return { account, request };
+  return { account, request, origin: "http://127.0.0.1:" + server.address().port };
 }

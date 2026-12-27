@@ -47,8 +47,26 @@ if (!process.env.RAZORPAY_KEY_SECRET) {
   throw new Error("Razorpay secret is not defined in environmental variables");
 }
 
+const production = process.env.NODE_ENV === "production";
+const port = Number(process.env.PORT || 3000);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("PORT must be a valid TCP port");
+}
+if (production && !process.env.APP_ORIGIN) {
+  throw new Error("Set APP_ORIGIN to the public HTTPS storefront origin");
+}
+const origin = new URL(process.env.APP_ORIGIN || "http://localhost:5173");
+if (!["https:", "http:"].includes(origin.protocol) || (production && origin.protocol !== "https:") ||
+    origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) {
+  throw new Error("APP_ORIGIN must be an origin without a path, query or credentials; production requires HTTPS");
+}
+const callbackOrigin = process.env.APP_ORIGIN ? origin.origin : `http://localhost:${port}`;
+
 export const config = {
   NODE_ENV: process.env.NODE_ENV,
+  PORT: port,
+  APP_ORIGIN: origin.origin,
+  GOOGLE_CALLBACK_URL: callbackOrigin + "/api/auth/google/callback",
   MONGO_URI: process.env.MONGO_URI,
   JWT_SECRET: process.env.JWT_SECRET,
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,

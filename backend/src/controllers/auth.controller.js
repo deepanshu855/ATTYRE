@@ -1,13 +1,17 @@
 import userModel from "../models/user.model.js";
 import { config } from "../config/config.js";
+import { cookieOptions } from "../config/cookies.js";
 import jwt from "jsonwebtoken";
 
-export const sendTokenResponse = (res, user, message) => {
+function setSessionCookie(res, user) {
   const token = jwt.sign({ id: user._id }, config.JWT_SECRET, {
     expiresIn: "3d",
   });
+  res.cookie("token", token, { ...cookieOptions, maxAge: 3 * 24 * 60 * 60 * 1000 });
+}
 
-  res.cookie("token", token);
+export const sendTokenResponse = (res, user, message) => {
+  setSessionCookie(res, user);
 
   res.status(201).json({
     success: true,
@@ -56,7 +60,7 @@ export const loginController = async (req, res, next) => {
   try {
     const user = await userModel.findOne({ email });
 
-    if (!user) {
+    if (!user?.password) {
       const error = new Error("Invalid email or password");
       error.status = 401;
       return next(error);
@@ -76,28 +80,30 @@ export const loginController = async (req, res, next) => {
   }
 };
 
-export const googleAuthCallbackController = async (req, res, next) => {
+export const googleAuthCallbackController = async (req, res) => {
   const { id, emails, displayName } = req.user;
-  const email = emails[0].value;
-
-  let user = await userModel.findOne({ email });
-
-  if (!user) {
-    user = await userModel.create({
-      email,
-      fullName: displayName,
-      role: "buyer",
-      googleId: id,
-    });
+  const email = emails?.find(entry => entry.verified === true)?.value?.trim().toLowerCase();
+  if (!id || !email) {
+    return res.redirect(config.APP_ORIGIN + "/login?google=failed");
   }
 
-  const token = jwt.sign({ id: user._id }, config.JWT_SECRET, {
-    expiresIn: "3d",
-  });
+  let user = await userModel.findOne({ googleId: id });
+  if (!user) {
+    try {
+      user = await userModel.findOneAndUpdate(
+        { email, $or: [{ googleId: null }, { googleId: id }] },
+        { $set: { googleId: id }, $setOnInsert: { email, fullName: displayName || email, role: "buyer" } },
+        { upsert: true, returnDocument: "after", runValidators: true },
+      );
+    } catch (error) {
+      if (error.code !== 11000 || !error.keyPattern?.email) throw error;
+      user = await userModel.findOne({ email, googleId: id });
+      if (!user) return res.redirect(config.APP_ORIGIN + "/login?google=failed");
+    }
+  }
 
-  res.cookie("token", token);
-
-  res.redirect("http://localhost:5173/");
+  setSessionCookie(res, user);
+  res.redirect(config.APP_ORIGIN + "/");
 };
 
 export const getMeController= async (req, res, next)=>{
@@ -115,9 +121,7 @@ export const getMeController= async (req, res, next)=>{
 }
 
 export const logoutControler= async(req, res,next)=>{
-  const token=req.cookies.token;
-
-  res.clearCookie("token");
+  res.clearCookie("token", cookieOptions);
 
   res.status(200).json({
     success: true,

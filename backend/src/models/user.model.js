@@ -19,7 +19,6 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: false,
       trim: true,
-      unique: true,
     },
     password: {
       type: String,
@@ -41,6 +40,30 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+const contactIndex = {
+  name: "unique_contact_when_present",
+  unique: true,
+  partialFilterExpression: { contact: { $type: "string" } },
+};
+userSchema.index({ contact: 1 }, contactIndex);
+
+// Create the replacement before retiring the old index so supplied numbers
+// stay unique throughout an upgrade. Leave unrelated indexes untouched.
+export async function migrateContactIndex() {
+  const collection = userModel.collection;
+  await collection.createIndex({ contact: 1 }, contactIndex);
+  const indexes = await collection.indexes();
+  const legacy = indexes.find(index => index.name === "contact_1" && index.unique &&
+    index.key.contact === 1 && Object.keys(index.key).length === 1 && !index.partialFilterExpression);
+  if (legacy) {
+    try {
+      await collection.dropIndex(legacy.name);
+    } catch (error) {
+      if (error.code !== 27) throw error; // Another instance already dropped it.
+    }
+  }
+}
 
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) return;
