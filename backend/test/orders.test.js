@@ -5,8 +5,8 @@ import mongoose from "mongoose";
 import { openShop } from "./shop-fixture.js";
 
 test("checkout, captured payment, inventory, recovery and private order history", async t => {
-  const { buyer, request } = await openShop(t);
-  const alice = await buyer("Alice"), bob = await buyer("Bob");
+  const { account, request } = await openShop(t);
+  const alice = await account("Alice", "seller"), bob = await account("Bob");
   const { razorpay } = await import("../src/services/payment.service.js");
   const orders = new Map();
   t.mock.method(razorpay.orders, "create", options => {

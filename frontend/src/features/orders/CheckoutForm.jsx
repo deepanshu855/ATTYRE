@@ -37,7 +37,7 @@ export default function CheckoutForm({ unavailable }) {
       const { order, keyId } = await createOrder(shipping);
       const checkout = new Razorpay({
         key: keyId, order_id: order.id, amount: order.amount, currency: order.currency,
-        name: "Snitch", description: "Your order",
+        name: "ATTYRE", description: "Your order",
         prefill: { name: shipping.name, email: shipping.email, contact: shipping.phone },
         theme: { color: "#745a27" },
         modal: { ondismiss: () => setBusy(false) },

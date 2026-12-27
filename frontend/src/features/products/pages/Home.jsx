@@ -96,6 +96,7 @@ const Home = () => {
                   Discover our curated collection of minimalist luxury pieces designed for the modern aesthetic.
               </motion.p>
               <motion.button
+                  onClick={() => navigate("/products")}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 1, delay: 0.8 }}

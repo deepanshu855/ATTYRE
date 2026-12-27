@@ -118,7 +118,7 @@ function Login() {
           className="relative z-20 hidden lg:block"
         >
           <div className="text-[32px] font-bold tracking-[0.4em] uppercase" style={{ color: tokens.primary }}>
-            SNITCH
+            ATTYRE
           </div>
         </motion.div>
 
@@ -130,7 +130,7 @@ function Login() {
           className="relative z-20 lg:hidden text-center mb-6 mt-4"
         >
           <div className="text-[32px] font-bold tracking-[0.3em] uppercase" style={{ color: tokens.primary }}>
-            SNITCH
+            ATTYRE
           </div>
         </motion.div>
 
@@ -148,12 +148,12 @@ function Login() {
             Welcome <span style={{ color: tokens.primary }}>Back.</span>
           </h1>
           <p className="text-[15px] lg:text-[17px] mb-8 font-medium leading-relaxed" style={{ color: tokens.onSurfaceVariant }}>
-            Log in to your Snitch account and continue your journey.
+            Log in to your ATTYRE account and continue your journey.
           </p>
           <Link
             className="group inline-flex items-center text-[14px] font-bold tracking-[0.1em] uppercase relative pb-1"
             style={{ color: tokens.primary }}
-            to="/"
+            to="/products"
           >
             <span>Explore Collection</span>
             <ArrowRight

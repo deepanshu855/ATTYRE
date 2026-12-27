@@ -36,7 +36,7 @@ const Footer = () => {
               className="text-[32px] font-light tracking-[0.2em] uppercase" 
               style={{ fontFamily: "'Cormorant Garamond', serif", color: tokens.surface }}
             >
-              SNITCH
+              ATTYRE
             </Link>
             
             <div className="w-full">
@@ -82,7 +82,7 @@ const Footer = () => {
         {/* Bottom Section */}
         <div className="flex flex-col md:flex-row justify-between items-center gap-6 pt-6 border-t" style={{ borderColor: `${tokens.secondary}40` }}>
           <div className="text-[9px] font-medium uppercase tracking-[0.15em]" style={{ color: tokens.muted }}>
-            © 2026 SNITCH. All rights reserved.
+            © 2026 ATTYRE. All rights reserved.
           </div>
           
           <div className="flex gap-8 text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: tokens.surface }}>

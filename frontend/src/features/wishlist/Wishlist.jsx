@@ -12,7 +12,7 @@ export default function Wishlist() {
         <h1 className="mb-8 font-serif text-5xl">My wishlist</h1>
         {isError ? <p role="alert">Your wishlist could not be loaded. <button onClick={refetch} className="underline">Try again</button></p>
           : !products ? <p>Loading wishlist…</p>
-          : !products.length ? <p>Your wishlist is empty. <Link to="/" className="underline">Explore the collection</Link></p>
+          : !products.length ? <p>Your wishlist is empty. <Link to="/products" className="underline">Explore the collection</Link></p>
           : <ul className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-8">
               {products.map(product => (
                 <li key={product._id} className="relative">

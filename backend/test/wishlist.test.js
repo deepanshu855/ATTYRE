@@ -4,8 +4,8 @@ import mongoose from "mongoose";
 import { openShop } from "./shop-fixture.js";
 
 test("buyers privately save and remove products, including out-of-stock items", async t => {
-  const { buyer, request } = await openShop(t);
-  const alice = await buyer("Alice"), bob = await buyer("Bob");
+  const { account, request } = await openShop(t);
+  const alice = await account("Alice"), bob = await account("Bob");
   const Product = mongoose.model("product");
   const product = await Product.create({ title: "Silk scarf", description: "Woven silk",
     price: { amount: 500 }, seller: new mongoose.Types.ObjectId(), variants: [{ stock: 0 }] });

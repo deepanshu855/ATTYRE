@@ -44,7 +44,7 @@ export default function Orders() {
       <div className="mx-auto max-w-3xl">
         <h1 className="mb-8 font-serif text-5xl">My orders</h1>
         {error ? <p role="alert">{error}</p> : !orders ? <p>Loading orders…</p> : !orders.length &&
-          <p>No orders yet. <Link className="underline" to="/">Explore the collection</Link></p>}
+          <p>No orders yet. <Link className="underline" to="/products">Explore the collection</Link></p>}
         {notice && <p role="status" className="mb-4">{notice}</p>}
         {orders?.map(order => (
           <article key={order._id} className="mb-6 border border-[#e4e2df] bg-white p-5 sm:p-8">

@@ -10,7 +10,7 @@ import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
 
 export async function openShop(t) {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "snitch-test-"));
+  const directory = await mkdtemp(path.join(os.tmpdir(), "attyre-test-"));
   const listener = net.createServer().listen(0, "127.0.0.1");
   await once(listener, "listening");
   const host = "127.0.0.1:" + listener.address().port;
@@ -49,9 +49,9 @@ export async function openShop(t) {
   await once(server, "listening");
   t.after(() => new Promise(resolve => server.close(resolve)));
   const users = mongoose.model("user");
-  async function buyer(name) {
-    const user = await users.create({ fullName: name, email: name + "@example.test", contact: name, password: "test-password" });
-    return jwt.sign({ id: user.id, role: "buyer" }, process.env.JWT_SECRET);
+  async function account(name, role = "buyer") {
+    const user = await users.create({ fullName: name, role, email: name + "@example.test", contact: name, password: "test-password" });
+    return jwt.sign({ id: user.id }, process.env.JWT_SECRET);
   }
   async function request(token, method, route, body, headers = {}) {
     const response = await fetch("http://127.0.0.1:" + server.address().port + route, {
@@ -61,5 +61,5 @@ export async function openShop(t) {
     const result = await response.text();
     return { status: response.status, data: response.headers.get("content-type")?.includes("json") ? JSON.parse(result) : result };
   }
-  return { buyer, request };
+  return { account, request };
 }

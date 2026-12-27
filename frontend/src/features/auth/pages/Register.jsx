@@ -118,7 +118,7 @@ function Register() {
           className="relative z-20 hidden lg:block"
         >
           <div className="text-[32px] font-bold tracking-[0.4em] uppercase" style={{ color: tokens.primary }}>
-            SNITCH
+            ATTYRE
           </div>
         </motion.div>
 
@@ -130,7 +130,7 @@ function Register() {
           className="relative z-20 lg:hidden text-center mb-6 mt-4"
         >
           <div className="text-[32px] font-bold tracking-[0.3em] uppercase" style={{ color: tokens.primary }}>
-            SNITCH
+            ATTYRE
           </div>
         </motion.div>
 
@@ -153,7 +153,7 @@ function Register() {
           <Link
             className="group inline-flex items-center text-[14px] font-bold tracking-[0.1em] uppercase relative pb-1"
             style={{ color: tokens.primary }}
-            to="/"
+            to="/products"
           >
             <span>Explore Collection</span>
             <ArrowRight size={18} strokeWidth={2.5} className="ml-3 group-hover:translate-x-2 transition-transform duration-500 ease-out" />
@@ -179,7 +179,7 @@ function Register() {
               Create Account
             </h2>
             <p className="text-[14px] font-medium" style={{ color: tokens.muted }}>
-              Join the SNITCH community.
+              Join the ATTYRE community.
             </p>
           </div>
 
