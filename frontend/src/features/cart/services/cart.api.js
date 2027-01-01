@@ -12,9 +12,9 @@ export const addItemToCart = async ({ productId, variantId }) => {
   return response.data;
 };
 
-export const getCart = async () => {
-  const response = await instance.get("/");
-  // console.log("API", response.data)
+export const getCart = async (signal) => {
+  const response = await instance.get("/", {signal});
+  if (!Array.isArray(response.data?.cart?.items) && !Array.isArray(response.data?.cart)) throw new Error("Invalid cart response");
   return response.data;
 };
 

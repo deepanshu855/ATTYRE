@@ -170,7 +170,6 @@ export const addProductVariant = async (req, res, next) => {
   const stock = req.body.stock;
   const attributes = JSON.parse(req.body.attributes || {});
 
-  console.log(priceAmount, priceCurrency, stock, attributes);
 
   product.variants.push({
     images,

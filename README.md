@@ -75,7 +75,7 @@ backend/
 Use Node.js 22.14 or newer in the 22.x series and npm. The frontend and backend each have their own lockfile. Run these commands from a terminal.
 
 ```sh
-git clone https://github.com/deepanshu855/Snitch.git attyre
+git clone https://github.com/deepanshu855/ATTYRE.git attyre
 cd attyre
 npm ci --prefix backend
 npm ci --prefix frontend

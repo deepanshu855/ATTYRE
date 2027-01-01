@@ -1,5 +1,4 @@
 import { createSlice } from "@reduxjs/toolkit";
-import { deleteProduct } from "../services/product.api";
 
 const productSlice = createSlice({
   name: "product",

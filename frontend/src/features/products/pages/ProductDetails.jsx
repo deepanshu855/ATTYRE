@@ -1,522 +1,100 @@
-import { useEffect, useState, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { useProducts } from "../hooks/useProducts.js";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  ShoppingBag,
-  Search,
-  Menu,
-  ChevronLeft,
-  ChevronRight,
-  ArrowLeft,
-  Truck,
-  RefreshCcw,
-  CreditCard,
-  CloudCog,
-} from "lucide-react";
-import { useCart } from "../../cart/hooks/useCart.js";
-
+import { ArrowLeft, ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
+import { useCart } from "../../cart/hooks/useCart";
 import WishlistButton from "../../wishlist/WishlistButton";
+import { ShopState, Skeleton } from "../../shared/components/ShopState";
+import { useResource } from "../../shared/useResource";
+import { getProductDetails, productRecommendation } from "../services/product.api";
+import { applyPageMeta } from "../../../app/usePageMeta";
+import ProductCard from "../components/ProductCard";
 
-const tokens = {
-  surface: "#fbf9f6",
-  surfaceLow: "#f5f3f0",
-  surfaceLowest: "#ffffff",
-  surfaceHigh: "#eae8e5",
-  surfaceHighest: "#e4e2df",
-  onSurface: "#1b1c1a",
-  onSurfaceVariant: "#4d463a",
-  secondary: "#7A6E63",
-  muted: "#B5ADA3",
-  primary: "#C9A96E",
-  primaryDark: "#745a27",
-  outlineVariant: "#d0c5b5",
-  outline: "#7f7668",
-  success: "#5a7a5a",
-};
+function Gallery({ images, title }) {
+  const [index, setIndex] = useState(0);
+  const dialog = useRef(null);
+  const current = images[index];
+  const step = direction => setIndex(i => (i + direction + images.length) % images.length);
+  return <div>
+    <div className="gallery-frame">
+      {current ? <button className="gallery-open" aria-label={`Enlarge image ${index+1} of ${title}`} onClick={() => dialog.current.showModal()}>
+        <img key={current.url} src={current.url} alt={`${title}, view ${index+1}`}/><span className="gallery-size"><Maximize2 size={18}/></span>
+      </button> : <span className="p-4">Image unavailable</span>}
+    </div>
+    {images.length > 1 && <>
+      <div className="gallery-controls"><button aria-label="Previous image" onClick={() => step(-1)}><ChevronLeft/></button>
+      <span aria-live="polite">{index+1} / {images.length}</span><button aria-label="Next image" onClick={() => step(1)}><ChevronRight/></button></div>
+      <div className="gallery-thumbs">{images.map((img,i) => <button key={i} aria-label={`Show image ${i+1}`} aria-pressed={index === i} onClick={() => setIndex(i)}><img loading="lazy" src={img.url} alt=""/></button>)}</div>
+    </>}
+    <dialog className="zoom-dialog" ref={dialog} aria-label={`Enlarged view of ${title}`} onClick={e => { if (e.target === dialog.current) dialog.current.close(); }}>
+      <button className="icon-button" aria-label="Close enlarged image" onClick={() => dialog.current.close()}><X/></button>
+      {current && <img src={current.url} alt={title}/>}
+    </dialog>
+  </div>;
+}
 
-const ProductDetails = () => {
-  const { id } = useParams();
+function PieceDetails({ product }) {
+  const variants = product.variants ?? [];
+  const [variant, setVariant] = useState(() => variants.find(v => v.stock > 0) ?? variants[0]);
+  const [busy, setBusy] = useState(false);
+  const user = useSelector(state => state.auth.user);
+  const {handleAddItemToCart} = useCart();
   const navigate = useNavigate();
-  const { handleGetProductDetails, handleProductRecommendations } =
-    useProducts();
-  const product = useSelector((state) => state.product.product);
-  const user = useSelector((state) => state.auth.user);
-  const { handleAddItemToCart } = useCart();
+  const price = variant?.price ?? product.price;
+  const pictures = variant?.images?.length ? variant.images : product.images ?? [];
+  const attributes = {};
+  for (const v of variants) for (const [key,value] of Object.entries(v.attributes ?? {})) (attributes[key] ??= new Set()).add(value);
 
-  const [selectedAttributes, setSelectedAttributes] = useState({});
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [recommendations, setRecommendations]=useState([])
-
-  useEffect(() => {
-    const fetchRecommendations = async () => {
-      try {
-        const data = await handleProductRecommendations(id);
-        setRecommendations(data || []);
-      } catch (error) {
-        console.error("Failed to fetch recommendations", error);
-      }
-    };
-    if (id) {
-      fetchRecommendations();
-    }
-  }, [id]);
-
-  useEffect(() => {
-    if (product && product.variants && product.variants.length > 0) {
-      setSelectedAttributes(product.variants[0].attributes || {});
-    } else {
-      setSelectedAttributes({});
-    }
-  }, [product]);
-
-  // Get available attributes from variants
-  const availableAttributes = useMemo(() => {
-    const attrs = {};
-    if (product?.variants) {
-      product.variants.forEach((variant) => {
-        if (variant.attributes) {
-          Object.entries(variant.attributes).forEach(([key, value]) => {
-            if (!attrs[key]) attrs[key] = new Set();
-            attrs[key].add(value);
-          });
-        }
-      });
-    }
-    // Convert sets to arrays
-    Object.keys(attrs).forEach((key) => {
-      attrs[key] = Array.from(attrs[key]);
-    });
-    return attrs;
-  }, [product]);
-
-  // Find the selected variant based on selected attributes
-  const selectedVariant = useMemo(() => {
-    if (!product?.variants || product.variants.length === 0) return null;
-
-    // IF NOTHING IS SELECTED, return null
-    if (Object.keys(selectedAttributes).length === 0) return product.variants.find(v => !Object.keys(v.attributes ?? {}).length) ?? null;
-
-    // Find exact match
-    return (
-      product.variants.find((variant) => {
-        if (!variant.attributes) return false;
-        return (
-          Object.keys(selectedAttributes).length > 0 &&
-          Object.entries(selectedAttributes).every(
-            ([key, val]) => variant.attributes[key] === val,
-          )
-        );
-      }) || null
-    );
-  }, [product, selectedAttributes]);
-
-  // Update images based on selected variant or fallback to product images
-  const displayImages = useMemo(() => {
-    if (selectedVariant?.images && selectedVariant.images.length > 0) {
-      return selectedVariant.images;
-    }
-    return product?.images || [];
-  }, [selectedVariant, product]);
-
-  // Reset image index when variant changes
-  useEffect(() => {
-    setCurrentImageIndex(0);
-  }, []);
-
-  const handleAttributeSelect = (key, value) => {
-    setSelectedAttributes((prev) => {
-      if (prev[key] === value) {
-        return prev;
-      }
-      const newSelection = { ...prev, [key]: value };
-      let match = product?.variants?.find((v) => {
-        if (!v.attributes) return false;
-        return Object.entries(newSelection).every(
-          ([k, vVal]) => v.attributes[k] === vVal,
-        );
-      });
-      if (match && match.attributes) {
-        return match.attributes;
-      }
-      let fallbackMatch = product?.variants?.find(
-        (v) => v.attributes?.[key] === value,
-      );
-      if (fallbackMatch && fallbackMatch.attributes) {
-        return fallbackMatch.attributes;
-      }
-      return newSelection;
-    });
-  };
-
-  const nextImage = () => {
-    if (displayImages.length > 0) {
-      setCurrentImageIndex((prev) =>
-        prev === displayImages.length - 1 ? 0 : prev + 1,
-      );
-    }
-  };
-
-  const prevImage = () => {
-    if (displayImages.length > 0) {
-      setCurrentImageIndex((prev) =>
-        prev === 0 ? displayImages.length - 1 : prev - 1,
-      );
-    }
-  };
-
-  useEffect(() => {
-    handleGetProductDetails(id);
-    const scrollContainer = document.querySelector('.overflow-y-auto');
-    if (scrollContainer) {
-      scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }, [id]);
-
-  const displayPrice =
-    selectedVariant?.price?.amount || product?.price?.amount || 0;
-  const displayCurrency =
-    selectedVariant?.price?.currency || product?.price?.currency || "INR";
-  const stock = selectedVariant?.stock || 0;
-
-  if (!product) {
-    return (
-      <div
-        className="min-h-screen flex items-center justify-center"
-        style={{ backgroundColor: tokens.surface }}
-      >
-        <div
-          className="w-10 h-10 border-2 border-t-transparent rounded-full animate-spin"
-          style={{ borderColor: tokens.primary }}
-        ></div>
-      </div>
-    );
+  function select(key, value) {
+    const options = variants.filter(v => v.attributes?.[key] === value);
+    const matchesOthers = v => Object.entries(variant?.attributes ?? {}).every(([k,val]) => k === key || v.attributes?.[k] === val);
+    setVariant(options.find(matchesOthers) ?? options.find(v => v.stock > 0) ?? options[0]);
   }
-
-  const handleAddToCart = async (productId, variantId) => {
-    if (!user) {
-      navigate("/login");
-      return;
-    }
-    await handleAddItemToCart({ productId, variantId });
-  };
-
-  const handleBuyNow = async (productId, variantId) => {
-    if (!user) {
-      navigate("/login");
-      return;
-    }
-    if (await handleAddItemToCart({ productId, variantId })) navigate("/cart");
-  };
-
-  return (
-    <>
-      <link
-        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Inter:wght@300;400;500;600&display=swap"
-        rel="stylesheet"
-      />
-      <div
-        className="min-h-screen flex flex-col overflow-y-auto selection:bg-[#C9A96E]/30"
-        style={{
-          backgroundColor: tokens.surface,
-          color: tokens.onSurface,
-          fontFamily: "'Inter', sans-serif",
-        }}
-      >
-        <div className="flex flex-col md:flex-row max-w-7xl mx-auto w-full">
-          {/* Left: Image Side */}
-          <div className="w-full md:w-[55%] h-[60vh] md:h-[calc(100vh-90px)] md:sticky top-0 relative flex-shrink-0 flex p-6 md:p-12 gap-6">
-            {/* Vertical Thumbnails */}
-            {displayImages.length > 1 && (
-              <div className="hidden md:flex flex-col gap-4 overflow-y-auto h-full pr-2 custom-scrollbar w-[80px] shrink-0 z-10 relative">
-                {displayImages.map((img, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => setCurrentImageIndex(idx)}
-                    className={`w-full aspect-[3/4] shrink-0 overflow-hidden transition-all duration-300 ${idx === currentImageIndex ? "opacity-100" : "opacity-50 hover:opacity-100"}`}
-                  >
-                    <img
-                      src={img.url}
-                      className="w-full h-full object-cover mix-blend-multiply"
-                      alt="Thumbnail"
-                    />
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Main Image Container */}
-            <div
-              className="flex-1 relative h-full overflow-hidden flex items-center justify-center group"
-              style={{ backgroundColor: tokens.surfaceHigh }}
-            >
-              {displayImages.length > 0 ? (
-                <>
-                  <AnimatePresence mode="wait">
-                    <motion.img
-                      key={currentImageIndex}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.3 }}
-                      src={displayImages[currentImageIndex].url}
-                      alt={`${product.title} - ${currentImageIndex + 1}`}
-                      className="w-full h-full object-cover object-center mix-blend-multiply"
-                    />
-                  </AnimatePresence>
-
-                  {/* Carousel Controls */}
-                  {displayImages.length > 1 && (
-                    <>
-                      <button
-                        onClick={prevImage}
-                        className="absolute top-1/2 left-4 -translate-y-1/2 w-10 h-10 bg-white/80 backdrop-blur-sm rounded-sm flex items-center justify-center transition-colors opacity-0 group-hover:opacity-100 hover:bg-white"
-                        style={{ color: tokens.onSurface }}
-                      >
-                        <ChevronLeft size={20} strokeWidth={1.5} />
-                      </button>
-                      <button
-                        onClick={nextImage}
-                        className="absolute top-1/2 right-4 -translate-y-1/2 w-10 h-10 bg-white/80 backdrop-blur-sm rounded-sm flex items-center justify-center transition-colors opacity-0 group-hover:opacity-100 hover:bg-white"
-                        style={{ color: tokens.onSurface }}
-                      >
-                        <ChevronRight size={20} strokeWidth={1.5} />
-                      </button>
-                    </>
-                  )}
-                </>
-              ) : (
-                <div
-                  className="w-full h-full flex items-center justify-center text-[10px] uppercase font-medium tracking-[0.2em]"
-                  style={{ color: tokens.muted }}
-                >
-                  No Image Available
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Right: Info Side */}
-          <div className="w-full md:w-[45%] p-8 md:p-12 lg:p-16">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, ease: "easeOut" }}
-              className="max-w-md w-full flex flex-col pb-10 md:pb-0"
-            >
-              {/* Title */}
-              <h1
-                className="text-[32px] md:text-[40px] font-light leading-[1.1] mb-4"
-                style={{
-                  fontFamily: "'Cormorant Garamond', serif",
-                  color: tokens.onSurface,
-                }}
-              >
-                {product.title}
-              </h1>
-
-              {/* Price */}
-              <p
-                className="text-[11px] font-bold uppercase tracking-[0.2em] mb-12"
-                style={{ color: tokens.onSurface }}
-              >
-                {displayCurrency} {displayPrice.toLocaleString()}
-              </p>
-
-              {/* Variant Selectors */}
-              <div className="flex flex-col gap-8 mb-8">
-                {Object.entries(availableAttributes).map(
-                  ([attrKey, values]) => (
-                    <div key={attrKey}>
-                      <div
-                        className="text-[10px] font-bold tracking-[0.2em] uppercase mb-3"
-                        style={{ color: tokens.primary }}
-                      >
-                        {attrKey}
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {values.map((val) => {
-                          const isSelected =
-                            selectedAttributes[attrKey] === val;
-                          return (
-                            <button
-                              key={val}
-                              onClick={() =>
-                                handleAttributeSelect(attrKey, val)
-                              }
-                              className="px-6 py-3 text-[10px] font-bold uppercase tracking-[0.15em] transition-all"
-                              style={{
-                                backgroundColor: isSelected
-                                  ? tokens.onSurface
-                                  : "transparent",
-                                color: isSelected
-                                  ? tokens.surfaceLowest
-                                  : tokens.onSurface,
-                                border: `1px solid ${isSelected ? tokens.onSurface : tokens.outlineVariant}`,
-                              }}
-                            >
-                              {val}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ),
-                )}
-              </div>
-
-              {/* Stock Indicator */}
-              <div
-                className="text-[10px] font-bold tracking-[0.2em] uppercase mb-12"
-                style={{ color: stock > 0 ? tokens.success : tokens.muted }}
-              >
-                {stock > 0 ? `${stock} IN STOCK` : "OUT OF STOCK"}
-              </div>
-
-              {/* Description */}
-              <div className="mb-12">
-                <div
-                  className="text-[10px] font-bold tracking-[0.2em] uppercase mb-4"
-                  style={{ color: tokens.muted }}
-                >
-                  The Details
-                </div>
-                <p
-                  className="text-[13px] font-light leading-relaxed"
-                  style={{ color: tokens.onSurfaceVariant }}
-                >
-                  {product.description ||
-                    "A masterclass in understated elegance. This piece is designed to drape effortlessly, offering a timeless silhouette for the modern wardrobe."}
-                </p>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex flex-col gap-4">
-                <button
-                  disabled={stock <= 0}
-                  onClick={() => {
-                    handleAddToCart(product._id, selectedVariant?._id);
-                  }}
-                  className="w-full h-12 flex items-center justify-center gap-3 text-[10px] font-bold uppercase tracking-[0.25em] transition-all duration-300 group"
-                  style={{
-                    backgroundColor: tokens.onSurface,
-                    color: tokens.surfaceLowest,
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = tokens.primary;
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = tokens.onSurface;
-                  }}
-                >
-                  <ShoppingBag
-                    size={14}
-                    strokeWidth={1.5}
-                    className="group-hover:-translate-y-1 transition-transform duration-300"
-                  />
-                  {stock > 0 ? "Add to Cart" : "Out of stock"}
-                </button>
-                <button
-                  disabled={stock <= 0}
-                  onClick={() => {
-                    handleBuyNow(product._id, selectedVariant?._id);
-                  }}
-                  className="w-full h-12 flex items-center justify-center gap-3 text-[10px] font-bold uppercase tracking-[0.25em] transition-all duration-300 group"
-                  style={{
-                    color: tokens.onSurface,
-                    backgroundColor: "transparent",
-                    border: `1px solid ${tokens.outlineVariant}`,
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.color = tokens.primary;
-                    e.currentTarget.style.borderColor = tokens.primary;
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.color = tokens.onSurface;
-                    e.currentTarget.style.borderColor = tokens.outlineVariant;
-                  }}
-                >
-                  <CreditCard
-                    size={14}
-                    strokeWidth={1.5}
-                    className="group-hover:scale-110 transition-transform duration-300"
-                  />
-                  Buy Now
-                </button>
-                <WishlistButton product={product} />
-              </div>
-
-            </motion.div>
-          </div>
+  async function add(buyNow) {
+    if (!user) return navigate("/login", {state:{from:"/product/"+product._id}});
+    if (busy || !variant?.stock) return;
+    setBusy(true);
+    try {
+      const added = await handleAddItemToCart({productId:product._id, variantId:variant._id});
+      if (buyNow && added) navigate("/cart");
+    } finally { setBusy(false); }
+  }
+  useEffect(() => {
+    applyPageMeta(product.title + " | ATTYRE", product.description || product.title, product.images?.[0]?.url);
+  }, [product]);
+  const structured = {"@context":"https://schema.org","@type":"Product", name:product.title,description:product.description,image:product.images?.map(img=>img.url)};
+  return <>
+    <script type="application/ld+json">{JSON.stringify(structured).replaceAll("<","\\u003c")}</script>
+    <div className="product-layout">
+      <Gallery key={variant?._id ?? product._id} images={pictures} title={product.title}/>
+      <section className="product-info"><Link className="text-link" to="/products"><ArrowLeft size={14}/> Collection</Link>
+        <h1>{product.title}</h1><p className="product-price">{price?.currency} {price?.amount?.toLocaleString("en-IN")}</p>
+        {Object.entries(attributes).map(([key,values]) => <fieldset key={key}><legend>{key}{variant?.attributes?.[key] ? " · " + variant.attributes[key] : ""}</legend>
+          {[...values].map(value => <button className="variant-option" key={value} aria-pressed={variant?.attributes?.[key] === value} onClick={() => select(key,value)}>{value}</button>)}
+        </fieldset>)}
+        <p role="status" className="text-sm">{variant?.stock > 0 ? `${variant.stock} in stock` : "Out of stock"}</p>
+        <div className="product-actions">
+          <button className="dark-action" disabled={busy || !(variant?.stock > 0)} onClick={()=>add(false)}>{busy ? "Adding to bag…" : "Add to bag"}</button>
+          <button className="secondary-action" disabled={busy || !(variant?.stock > 0)} onClick={()=>add(true)}>Buy now</button>
+          <WishlistButton product={product}/>
         </div>
+        {product.description && <details open><summary>Product details</summary><p>{product.description}</p></details>}
+      </section>
+    </div>
+  </>;
+}
 
-        {/* Recommendations - Below Both */}
-        <div className="max-w-7xl mx-auto w-full p-8 md:p-12 lg:p-16 pt-0 md:pt-0 lg:pt-0">
-          {(!recommendations || recommendations.length === 0) ? (
-            <div 
-              className="mt-8 pt-12 border-t text-center" 
-              style={{ borderColor: tokens.outlineVariant, color: tokens.muted }}
-            >
-              <p className="text-[12px] uppercase tracking-[0.1em]">no recommendation</p>
-            </div>
-          ) : (
-            <div 
-              className="mt-8 pt-12 border-t" 
-              style={{ borderColor: tokens.outlineVariant }}
-            >
-              <h2 
-                className="text-[20px] font-bold uppercase tracking-[0.2em] mb-12 text-center" 
-                style={{ color: tokens.onSurface }}
-              >
-                Recommended For You
-              </h2>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                {recommendations.map((rec) => (
-                  <div
-                    key={rec._id}
-                    onClick={() => navigate(`/product/${rec._id}`)}
-                    className="group flex flex-col gap-3 cursor-pointer"
-                  >
-                    <div
-                      className="aspect-[3/4] overflow-hidden flex items-center justify-center"
-                      style={{ backgroundColor: tokens.surfaceHigh }}
-                    >
-                      {rec.images && rec.images.length > 0 ? (
-                        <img
-                          src={rec.images[0].url}
-                          alt={rec.title}
-                          className="w-full h-full object-cover mix-blend-multiply transition-transform duration-700 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="text-[8px] uppercase font-medium tracking-widest" style={{ color: tokens.muted }}>
-                          No Image
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex flex-col text-center px-1">
-                      <h3
-                        className="text-[10px] font-bold uppercase tracking-wider mb-1 truncate"
-                        style={{ color: tokens.onSurface }}
-                      >
-                        {rec.title}
-                      </h3>
-                      <p
-                        className="text-[10px] uppercase tracking-wider"
-                        style={{ color: tokens.onSurfaceVariant }}
-                      >
-                        {rec.price?.currency || "INR"} {rec.price?.amount?.toLocaleString()}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </>
-  );
-};
-
-export default ProductDetails;
+export default function ProductDetails() {
+  const { id } = useParams();
+  const request = useCallback(signal => getProductDetails(id, signal), [id]);
+  const suggestions = useCallback(signal => productRecommendation(id,signal), [id]);
+  const { data, error, loading, retry } = useResource(request);
+  const { data: related } = useResource(suggestions);
+  const missing = [400,404].includes(error?.response?.status) || (!loading && !error && !data?.product);
+  return <main className="shop-shell">
+    {loading ? <Skeleton type="detail" count={1} label="Loading product details"/> : missing ? <ShopState title="This piece is unavailable" to="/products" action="Browse the collection"/> :
+      error ? <ShopState title="We couldn’t load this piece" retry={retry}/> : <PieceDetails key={id} product={data.product}/>}
+    {data?.product && related?.products?.length > 0 && <section className="pb-16"><header className="section-heading"><h2>You may also like</h2></header>
+      <div className="product-grid">{related.products.map(product => <ProductCard key={product._id} product={product}/>)}</div></section>}
+  </main>;
+}

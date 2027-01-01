@@ -28,7 +28,7 @@ export const login = async ({ email, password }) => {
 };
 
 export const getMe = async () => {
-  const res = await instance.get("/get-me");
+  const res = await instance.get("/get-me", { timeout: 10000 });
   return res.data;
 };
 

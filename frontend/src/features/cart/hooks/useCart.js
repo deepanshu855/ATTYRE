@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { setCart } from "../state/cart.slice";
 import {
   addItemToCart,
@@ -16,7 +17,6 @@ export const useCart = () => {
   const handleAddItemToCart = async ({ productId, variantId }) => {
     try {
       const data = await addItemToCart({ productId, variantId });
-      await handleGetCart();
       toast.success("Added to your cart.");
       return data.cart;
     } catch (error) {
@@ -25,11 +25,11 @@ export const useCart = () => {
     }
   };
 
-  const handleGetCart = async () => {
-    const data = await getCart();
+  const handleGetCart = useCallback(async (signal) => {
+    const data = await getCart(signal);
     dispatch(setCart(data.cart || []));
     return data.cart;
-  };
+  }, [dispatch]);
 
   const handleIncrementItemQuantity = async ({ productId, variantId }) => {
     const data = await incrementQuantity({ productId, variantId });

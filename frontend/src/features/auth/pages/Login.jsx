@@ -1,8 +1,9 @@
+import { useSelector } from "react-redux";
 import React, { useState } from "react";
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../hooks/useAuth.js";
-import { Link, NavLink, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import ContinueWithGoogle from "../components/ContinueWithGoogle.jsx";
 
 const tokens = {
@@ -14,7 +15,7 @@ const tokens = {
   onSurface: "#1b1c1a",
   onSurfaceVariant: "#4d463a",
   secondary: "#7A6E63",
-  muted: "#B5ADA3",
+  muted: "#70685e",
   primary: "#C9A96E",
   primaryDark: "#745a27",
   outlineVariant: "#d0c5b5",
@@ -35,6 +36,10 @@ function Login() {
 
   const { handleLogin } = useAuth();
   const navigate = useNavigate();
+  const {state} = useLocation();
+  const from = /^\/(?![/\\])/.test(state?.from ?? "") ? state.from : null;
+  const authLoading = useSelector(state => state.auth.loading);
+  const [busy, setBusy] = useState(false);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -47,29 +52,31 @@ function Login() {
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
+    if (busy || authLoading) return;
+    setBusy(true);
     try {
       const user = await handleLogin(formData);
-      if (user.role === "seller") navigate("/seller/dashboard");
-      else navigate("/");
+      navigate(from ?? (user.role === "seller" ? "/seller/dashboard" : "/"), {replace:true});
     } catch (err) {
-      console.error(err);
-      setError("Failed to login. Please check your credentials.");
+      setError(err.response?.status === 401 ? "Check your email and password, then try again." : "Sign-in is unavailable. Please try again shortly.");
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
     <div 
-      className="antialiased min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row relative selection:bg-[#C9A96E]/30 selection:text-white"
+      className="auth-page antialiased min-h-screen overflow-x-clip flex flex-col lg:flex-row relative selection:bg-[#C9A96E]/30 selection:text-white"
       style={{ backgroundColor: tokens.surface, color: tokens.onSurface, fontFamily: "'Inter', sans-serif" }}
     >
       {/* Desktop Background Curve Image */}
       <div 
-        className="hidden lg:block absolute top-[-15vh] left-[-20vw] w-[70vw] h-[130vh] rounded-[50%] overflow-hidden z-0"
+        className="auth-portrait hidden lg:block absolute overflow-hidden z-0"
         style={{ boxShadow: `inset 0 0 80px ${tokens.surface}` }}
       >
         <motion.div
           className="absolute inset-0 bg-cover bg-[80%_25%]"
-          style={{ backgroundImage: "url('/luxury_editorial_bg.png')" }}
+          style={{ backgroundImage: "url('/editorial.jpg')" }}
           initial={{ scale: 1.05 }}
           animate={{ scale: 1 }}
           transition={{ duration: 1.5, ease: "easeOut" }}
@@ -82,27 +89,11 @@ function Login() {
         <div className="absolute inset-0 rounded-[50%] border-[1.5px] pointer-events-none opacity-40" style={{ borderColor: tokens.primary }}></div>
       </div>
 
-      {/* Decorative Golden Lines Desktop */}
-      <svg className="hidden lg:block absolute inset-0 w-full h-full pointer-events-none opacity-30 z-0">
-        <path
-          d="M-10vw,20vh Q 35vw,50vh 25vw,120vh"
-          fill="none"
-          stroke={tokens.primary}
-          strokeWidth="1"
-        />
-        <path
-          d="M-5vw,10vh Q 45vw,60vh 30vw,110vh"
-          fill="none"
-          stroke={tokens.primary}
-          strokeWidth="0.5"
-        />
-      </svg>
-
       {/* Mobile Stacked Image Header */}
       <div className="lg:hidden w-full h-[40vh] relative z-0 overflow-hidden rounded-b-[40px] shadow-sm">
         <motion.div
           className="absolute inset-0 bg-cover bg-[80%_25%]"
-          style={{ backgroundImage: "url('/luxury_editorial_bg.png')" }}
+          style={{ backgroundImage: "url('/editorial.jpg')" }}
           initial={{ scale: 1.05 }}
           animate={{ scale: 1 }}
           transition={{ duration: 1.5, ease: "easeOut" }}
@@ -112,12 +103,12 @@ function Login() {
       </div>
 
       {/* Left Side: Editorial Typography (Desktop 58%) */}
-      <div className="relative z-10 w-full lg:w-[58%] h-auto lg:h-full flex flex-col justify-between p-6 lg:p-16 pt-6 lg:pt-16">
+      <div className="auth-brand relative z-10 w-full flex flex-col justify-between p-6">
         {/* Logo */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.1 }}
+          transition={{ duration: 0.4, delay: 0.1 }}
           className="relative z-20 hidden lg:block"
         >
           <div className="text-[32px] font-bold tracking-[0.4em] uppercase" style={{ color: tokens.primary }}>
@@ -129,7 +120,7 @@ function Login() {
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
+          transition={{ duration: 0.4 }}
           className="relative z-20 lg:hidden text-center mb-6 mt-4"
         >
           <div className="text-[32px] font-bold tracking-[0.3em] uppercase" style={{ color: tokens.primary }}>
@@ -139,7 +130,7 @@ function Login() {
 
         {/* Hero Text */}
         <motion.div
-          className="relative z-20 mb-4 lg:mb-[20vh] max-w-[420px] mx-auto lg:mx-0 text-center lg:text-left"
+          className="auth-intro relative z-20 mb-4 max-w-[420px] mx-auto lg:mx-0 text-center lg:text-left"
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3, duration: 1 }}
@@ -170,13 +161,13 @@ function Login() {
       </div>
 
       {/* Right Side: Login Form (Desktop 42%) */}
-      <div className="w-full lg:w-[42%] flex items-center justify-center p-4 md:p-8 lg:p-12 z-20 relative lg:bg-transparent" style={{ backgroundColor: 'transparent' }}>
+      <div className="auth-form-area w-full flex items-center justify-center p-4 md:p-8 z-20 relative lg:bg-transparent" style={{ backgroundColor: 'transparent' }}>
         <motion.div
-          className="w-full max-w-[440px] rounded-[24px] p-6 md:p-8 shadow-[0_20px_60px_rgba(0,0,0,0.06)] border"
+          className="w-full max-w-[440px] rounded-sm p-6 md:p-8 shadow-[0_20px_60px_rgba(0,0,0,0.06)] border"
           style={{ backgroundColor: tokens.surfaceLowest, borderColor: tokens.outlineVariant }}
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.8, delay: 0.4 }}
+          transition={{ duration: 0.4, delay: 0.08 }}
         >
           <div className="mb-6 text-center lg:text-left">
             <h2 
@@ -186,14 +177,14 @@ function Login() {
               Sign In
             </h2>
             <p className="text-[14px] font-medium" style={{ color: tokens.muted }}>
-              Access your style portfolio.
+              Sign in to see your bag, saved pieces and orders.
             </p>
           </div>
 
           <form className="space-y-4" onSubmit={handleFormSubmit}>
             <AnimatePresence>
               {error && (
-                <motion.div
+                <motion.div role="alert"
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
                   exit={{ opacity: 0, height: 0 }}
@@ -211,13 +202,13 @@ function Login() {
                 <Mail size={18} strokeWidth={2} />
               </span>
               <input
-                className="w-full h-[50px] pl-11 pr-4 border rounded-[12px] text-[14px] font-medium focus:outline-none focus:ring-1 transition-all duration-300"
+                className="w-full h-[50px] pl-11 pr-4 border rounded-sm text-[14px] font-medium focus:outline-none focus:ring-1 transition-all duration-300"
                 style={{ backgroundColor: tokens.surfaceLowest, borderColor: tokens.outlineVariant, color: tokens.onSurface }}
                 onFocus={(e) => { e.target.style.borderColor = tokens.primary; e.target.style.boxShadow = `0 0 0 1px ${tokens.primary}`; e.target.previousElementSibling.style.color = tokens.primary; }}
                 onBlur={(e) => { e.target.style.borderColor = tokens.outlineVariant; e.target.style.boxShadow = 'none'; e.target.previousElementSibling.style.color = tokens.muted; }}
                 placeholder="Email Address"
                 type="email"
-                name="email"
+                name="email" aria-label="Email address" autoComplete="email"
                 value={formData.email}
                 onChange={handleInputChange}
                 required
@@ -230,19 +221,20 @@ function Login() {
                 <Lock size={18} strokeWidth={2} />
               </span>
               <input
-                className="w-full h-[50px] pl-11 pr-11 border rounded-[12px] text-[14px] font-medium focus:outline-none focus:ring-1 transition-all duration-300"
+                className="w-full h-[50px] pl-11 pr-11 border rounded-sm text-[14px] font-medium focus:outline-none focus:ring-1 transition-all duration-300"
                 style={{ backgroundColor: tokens.surfaceLowest, borderColor: tokens.outlineVariant, color: tokens.onSurface }}
                 onFocus={(e) => { e.target.style.borderColor = tokens.primary; e.target.style.boxShadow = `0 0 0 1px ${tokens.primary}`; e.target.previousElementSibling.style.color = tokens.primary; }}
                 onBlur={(e) => { e.target.style.borderColor = tokens.outlineVariant; e.target.style.boxShadow = 'none'; e.target.previousElementSibling.style.color = tokens.muted; }}
                 placeholder="Password"
                 type={showPassword ? "text" : "password"}
-                name="password"
+                name="password" aria-label="Password" autoComplete="current-password"
                 value={formData.password}
                 onChange={handleInputChange}
                 required
               />
               <button
                 type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-4 top-1/2 -translate-y-1/2 transition-colors duration-300 hover:opacity-70"
                 style={{ color: tokens.muted }}
@@ -255,18 +247,6 @@ function Login() {
               </button>
             </div>
 
-            <div className="flex justify-end">
-              <a
-                href="#"
-                className="text-[12px] font-semibold transition-colors"
-                style={{ color: tokens.primary }}
-                onMouseEnter={(e) => e.target.style.color = tokens.primaryDark}
-                onMouseLeave={(e) => e.target.style.color = tokens.primary}
-              >
-                Forgot Password?
-              </a>
-            </div>
-
             {/* Submit Button */}
             <motion.button
               whileHover={{
@@ -274,13 +254,13 @@ function Login() {
                 boxShadow: "0 6px 20px rgba(212,175,55,0.25)",
               }}
               whileTap={{ scale: 0.98 }}
-              className="w-full h-[50px] mt-2 text-[14px] font-bold rounded-[12px] transition-all flex items-center justify-center tracking-wide"
-              style={{ backgroundColor: tokens.primary, color: tokens.surfaceLowest }}
+              className="w-full h-[50px] mt-2 text-[14px] font-bold rounded-sm transition-all flex items-center justify-center tracking-wide"
+              style={{ backgroundColor: tokens.primaryDark, color: tokens.surfaceLowest }}
               onMouseEnter={(e) => e.currentTarget.style.backgroundColor = tokens.primaryDark}
-              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = tokens.primary}
-              type="submit"
+              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = tokens.primaryDark}
+              type="submit" disabled={busy || authLoading}
             >
-              LOGIN
+              {busy ? "Signing in…" : "Sign in"}
             </motion.button>
           </form>
 
@@ -302,7 +282,7 @@ function Login() {
               boxShadow: "0 4px 15px rgba(0,0,0,0.03)",
             }}
             whileTap={{ scale: 0.98 }}
-            className="w-full h-[50px] border rounded-[12px] transition-all flex items-center justify-center text-[13px] font-bold space-x-3 cursor-pointer"
+            className="w-full h-[50px] border rounded-sm transition-all flex items-center justify-center text-[13px] font-bold space-x-3 cursor-pointer"
             style={{ backgroundColor: tokens.surfaceLowest, borderColor: tokens.outlineVariant, color: tokens.onSurface }}
             onMouseEnter={(e) => e.currentTarget.style.borderColor = tokens.primary}
             onMouseLeave={(e) => e.currentTarget.style.borderColor = tokens.outlineVariant}
@@ -315,7 +295,7 @@ function Login() {
             <p className="text-[14px] font-medium" style={{ color: tokens.muted }}>
               Don't have an account?{" "}
               <NavLink
-                to="/register"
+                to="/register" state={{from}}
                 className="font-bold relative group inline-block"
                 style={{ color: tokens.primary }}
                 onMouseEnter={(e) => e.target.style.color = tokens.primaryDark}

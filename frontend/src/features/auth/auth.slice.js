@@ -10,6 +10,7 @@ const authSlice = createSlice({
     reducers: {
         setUser: (state, action) => {
             state.user = action.payload
+            state.error = null
         },
         setLoading: (state, action) => {
             state.loading = action.payload

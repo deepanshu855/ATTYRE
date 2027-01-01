@@ -48,6 +48,9 @@ if (!process.env.RAZORPAY_KEY_SECRET) {
 }
 
 const production = process.env.NODE_ENV === "production";
+if (production && !process.env.RAZORPAY_WEBHOOK_SECRET) {
+  throw new Error("Set RAZORPAY_WEBHOOK_SECRET for production webhook delivery");
+}
 const port = Number(process.env.PORT || 3000);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be a valid TCP port");

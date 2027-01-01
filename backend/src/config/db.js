@@ -10,8 +10,8 @@ const connectDB = async () => {
 
     await migrateContactIndex();
     console.log("MongoDB connected");
-  } catch (error) {
-    console.error("MongoDB connection failed:", error.message);
+  } catch {
+    console.error("MongoDB connection or index initialization failed.");
     process.exit(1);
   }
 };

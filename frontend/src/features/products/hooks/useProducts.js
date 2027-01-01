@@ -1,4 +1,4 @@
-import { CloudCog } from "lucide-react";
+import { useCallback } from "react";
 import {
   addProductVariant,
   createProduct,
@@ -33,11 +33,11 @@ export const useProducts = () => {
     }
   };
 
-  const handleGetSellerProducts = async () => {
-    const data = await getSellerProducts();
+  const handleGetSellerProducts = useCallback(async (signal) => {
+    const data = await getSellerProducts(signal);
     dispatch(setSellerProducts(data.products));
     return data.products;
-  };
+  }, [dispatch]);
 
   const handleGetAllProducts = async (search, sort, page, limit) => {
     const data = await getAllProducts(search, sort, page, limit);
@@ -46,11 +46,11 @@ export const useProducts = () => {
     return data;
   };
 
-  const handleGetProductDetails = async (productId) => {
-    const data = await getProductDetails(productId);
+  const handleGetProductDetails = useCallback(async (productId, signal) => {
+    const data = await getProductDetails(productId, signal);
     dispatch(setProduct(data.product));
     return data.product;
-  };
+  }, [dispatch]);
 
   const handleAddVariant = async (productId, formData) => {
     try {

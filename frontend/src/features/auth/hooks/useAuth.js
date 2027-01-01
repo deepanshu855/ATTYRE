@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { register, login, getMe, logout } from "../services/auth.api.js";
 import { useDispatch } from "react-redux";
 import { setUser, setLoading, setError } from "../auth.slice.js";
@@ -28,7 +29,7 @@ export const useAuth = () => {
       return response.user;
     } catch (error) {
       dispatch(setError(error.message));
-      notifyRequestError(error, "We couldn't create your account. Please try again.");
+      throw error;
     } finally {
       dispatch(setLoading(false));
     }
@@ -43,23 +44,24 @@ export const useAuth = () => {
       return response.user;
     } catch (error) {
       dispatch(setError(error.message));
-      notifyRequestError(error, "We couldn't sign you in. Please try again.");
+      throw error;
     } finally {
       dispatch(setLoading(false));
     }
   };
 
-  const handleGetMe = async () => {
+  const handleGetMe = useCallback(async () => {
+    dispatch(setError(null));
     try {
       dispatch(setLoading(true));
       const response = await getMe();
       dispatch(setUser(response.user));
     } catch (error) {
-      dispatch(setError(error.message));
+      dispatch(setError([401, 403].includes(error.response?.status) ? null : "session-unavailable"));
     } finally {
       dispatch(setLoading(false));
     }
-  };
+  }, [dispatch]);
 
   const handleLogout = async () => {
     try {

@@ -1,6 +1,8 @@
-import React, { useState, useCallback } from "react";
-import { Tag, FileText, ChevronDown, ArrowLeft, ArrowRight, CloudUpload, Plus, X } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "react-toastify";
+import { useImagePreviews } from "../hooks/useImagePreviews";
+import React, { useState } from "react";
+import { Tag, FileText, ChevronDown, ArrowRight, CloudUpload, Plus, X } from "lucide-react";
+import { motion } from "framer-motion";
 import { useDropzone } from "react-dropzone";
 import { useNavigate } from "react-router-dom";
 import { useProducts } from "../hooks/useProducts.js";
@@ -14,7 +16,7 @@ const tokens = {
   onSurface: "#1b1c1a",
   onSurfaceVariant: "#4d463a",
   secondary: "#7A6E63",
-  muted: "#B5ADA3",
+  muted: "#70685e",
   primary: "#C9A96E",
   primaryDark: "#745a27",
   outlineVariant: "#d0c5b5",
@@ -22,7 +24,8 @@ const tokens = {
 };
 
 function CreateProduct() {
-  const [images, setImages] = useState([]);
+  const {images,setImages,onDrop} = useImagePreviews(2);
+  const [saving,setSaving] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priceAmount, setPriceAmount] = useState('');
@@ -30,19 +33,14 @@ function CreateProduct() {
   const navigate = useNavigate();
   const { handleCreateProduct } = useProducts();
 
-  const onDrop = useCallback(acceptedFiles => {
-    const newImages = acceptedFiles.map(file => ({
-      file,
-      preview: URL.createObjectURL(file)
-    }));
-    setImages(prev => [...prev, ...newImages].slice(0, 2));
-  }, []);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     accept: {
       'image/*': []
     },
+    maxSize: 5 * 1024 * 1024,
+    onDropRejected: () => toast.error("Choose up to two images under 5 MB each."),
     maxFiles: 2
   });
 
@@ -72,7 +70,7 @@ function CreateProduct() {
             <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
               <button
                 type="button"
-                onClick={(e) => removeImage(e, i)}
+                aria-label="Remove image" onClick={(e) => removeImage(e, i)}
                 className="w-8 h-8 flex items-center justify-center bg-white/90 backdrop-blur-sm rounded-full text-black hover:bg-white hover:text-red-500 transition-all duration-300"
               >
                 <X size={14} strokeWidth={2} />
@@ -106,10 +104,11 @@ function CreateProduct() {
       data.append('images', img.file);
     });
 
-    const res = await handleCreateProduct(data);
-    if (res) {
-      navigate("/seller/dashboard");
-    }
+    if (saving) return;
+    setSaving(true);
+    try { if (await handleCreateProduct(data)) navigate("/seller/dashboard"); }
+    catch { /* The request displays its error notification. */ }
+    finally { setSaving(false); }
   };
 
   return (
@@ -145,7 +144,7 @@ function CreateProduct() {
               
               {/* Title */}
               <div className="space-y-3">
-                <label className="text-[9px] uppercase tracking-[0.2em] font-bold block" style={{ color: tokens.onSurface }}>
+                <label htmlFor="title" className="text-[9px] uppercase tracking-[0.2em] font-bold block" style={{ color: tokens.onSurface }}>
                   Title
                 </label>
                 <div className="relative group">
@@ -154,7 +153,7 @@ function CreateProduct() {
                   </span>
                   <input
                     type="text"
-                    value={title}
+                    id="title" value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Enter piece title"
                     className="w-full h-[48px] pl-12 pr-4 bg-transparent border text-[12px] focus:outline-none transition-all duration-300 rounded-none"
@@ -174,7 +173,7 @@ function CreateProduct() {
 
               {/* Description */}
               <div className="space-y-3">
-                <label className="text-[9px] uppercase tracking-[0.2em] font-bold block" style={{ color: tokens.onSurface }}>
+                <label htmlFor="description" className="text-[9px] uppercase tracking-[0.2em] font-bold block" style={{ color: tokens.onSurface }}>
                   Description
                 </label>
                 <div className="relative group">
@@ -183,7 +182,7 @@ function CreateProduct() {
                   </span>
                   <textarea
                     rows={5}
-                    value={description}
+                    id="description" value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Describe the piece..."
                     className="w-full p-4 pl-12 bg-transparent border text-[12px] focus:outline-none transition-all duration-300 resize-none rounded-none"
@@ -204,7 +203,7 @@ function CreateProduct() {
               {/* Price & Currency */}
               <div className="flex gap-6">
                 <div className="space-y-3 flex-1">
-                  <label className="text-[9px] uppercase tracking-[0.2em] font-bold block" style={{ color: tokens.onSurface }}>
+                  <label htmlFor="priceAmount" className="text-[9px] uppercase tracking-[0.2em] font-bold block" style={{ color: tokens.onSurface }}>
                     Price
                   </label>
                   <div className="relative group">
@@ -213,7 +212,7 @@ function CreateProduct() {
                     </span>
                     <input
                       type="number"
-                      value={priceAmount}
+                      id="priceAmount" value={priceAmount}
                       onChange={(e) => setPriceAmount(e.target.value)}
                       placeholder="0.00"
                       className="w-full h-[48px] pl-10 pr-4 bg-transparent border text-[12px] focus:outline-none transition-all duration-300 rounded-none"
@@ -232,12 +231,12 @@ function CreateProduct() {
                 </div>
                 
                 <div className="space-y-3 flex-[0.7]">
-                  <label className="text-[9px] uppercase tracking-[0.2em] font-bold block" style={{ color: tokens.onSurface }}>
+                  <label htmlFor="priceCurrency" className="text-[9px] uppercase tracking-[0.2em] font-bold block" style={{ color: tokens.onSurface }}>
                     Currency
                   </label>
                   <div className="relative group">
                     <select
-                      value={priceCurrency}
+                      id="priceCurrency" value={priceCurrency}
                       onChange={(e) => setPriceCurrency(e.target.value)}
                       className="w-full h-[48px] pl-4 pr-10 bg-transparent border text-[11px] font-bold tracking-[0.1em] focus:outline-none transition-all duration-300 appearance-none cursor-pointer rounded-none"
                       style={{ borderColor: tokens.outlineVariant, color: tokens.onSurface }}
@@ -322,7 +321,7 @@ function CreateProduct() {
         {/* Actions */}
         <div className="flex justify-end pt-4 border-t" style={{ borderColor: tokens.surfaceHighest }}>
           <button
-            type="submit"
+            type="submit" disabled={saving}
             form="create-product-form"
             className="w-full md:w-auto px-12 py-4 flex items-center justify-center gap-3 text-[10px] uppercase tracking-[0.25em] font-bold transition-all duration-300 group"
             style={{ backgroundColor: tokens.onSurface, color: tokens.surfaceLowest }}
@@ -333,7 +332,7 @@ function CreateProduct() {
               e.currentTarget.style.backgroundColor = tokens.onSurface;
             }}
           >
-            Publish Piece
+            {saving ? "Publishing…" : "Publish piece"}
             <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-300 group-hover:translate-x-1" />
           </button>
         </div>

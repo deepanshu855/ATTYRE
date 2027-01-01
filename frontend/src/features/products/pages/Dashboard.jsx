@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { ShopState, Skeleton } from "../../shared/components/ShopState";
+import ConfirmDialog from "../../shared/components/ConfirmDialog";
+import { useResource } from "../../shared/useResource";
+import { useState } from "react";
 import { useProducts } from "../hooks/useProducts.js";
 import { useSelector } from "react-redux";
 import { motion } from "framer-motion";
-import { ChevronDown, Filter, Edit, Trash2 } from "lucide-react";
+import { ChevronDown, Edit, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const tokens = {
@@ -14,7 +17,7 @@ const tokens = {
   onSurface: "#1b1c1a",
   onSurfaceVariant: "#4d463a",
   secondary: "#7A6E63",
-  muted: "#B5ADA3",
+  muted: "#70685e",
   primary: "#C9A96E",
   primaryDark: "#745a27",
   outlineVariant: "#d0c5b5",
@@ -28,12 +31,18 @@ const Dashboard = () => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [productToDelete, setProductToDelete] = useState(null);
 
-  useEffect(() => {
-    handleGetSellerProducts();
-  }, []);
+  const {loading,error,retry} = useResource(handleGetSellerProducts);
+  const [sort,setSort] = useState("newest");
+  const [status,setStatus] = useState("all");
+  const sorted = [...products].sort((a,b) => {
+    if (sort === "price_low") return a.price.amount - b.price.amount;
+    if (sort === "price_high") return b.price.amount - a.price.amount;
+    const order = (a.createdAt || a._id).localeCompare(b.createdAt || b._id);
+    return sort === "oldest" ? order : -order;
+  });
 
-  const activeProducts = products.filter(p => p.variants && p.variants.length > 0);
-  const draftProducts = products.filter(p => !p.variants || p.variants.length === 0);
+  const activeProducts = status === "draft" ? [] : sorted.filter(p => p.variants && p.variants.length > 0);
+  const draftProducts = status === "active" ? [] : sorted.filter(p => !p.variants || p.variants.length === 0);
 
   const formatDate = (dateString) => {
     if (!dateString) return "";
@@ -76,8 +85,8 @@ const Dashboard = () => {
         )}
         
         {/* Hover Overlay Actions */}
-        <div className="absolute inset-0 bg-black/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-3">
-          <button 
+        <div className="absolute inset-0 bg-black/10 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-3">
+          <button aria-label={"Edit " + product.title}
             className="w-9 h-9 rounded-full flex items-center justify-center bg-white/90 backdrop-blur-sm text-black hover:bg-white hover:scale-105 transition-all"
             onClick={(e) => {
               e.stopPropagation();
@@ -86,7 +95,7 @@ const Dashboard = () => {
           >
             <Edit size={14} strokeWidth={1.5} />
           </button>
-          <button 
+          <button aria-label={"Delete " + product.title}
             className="w-9 h-9 rounded-full flex items-center justify-center bg-white/90 backdrop-blur-sm text-red-500 hover:bg-white hover:scale-105 transition-all"
             onClick={(e) => {
               e.stopPropagation();
@@ -109,7 +118,7 @@ const Dashboard = () => {
         </h3>
         <div className="flex items-center justify-between mb-2">
           <p className="text-[11px] font-bold tracking-[0.1em]" style={{ color: tokens.secondary }}>
-            INR {product.price?.amount?.toLocaleString() || 0}
+            {product.price?.currency} {product.price?.amount?.toLocaleString() || 0}
           </p>
         </div>
         <p className="text-[9px] uppercase tracking-[0.15em] mt-auto" style={{ color: tokens.muted }}>
@@ -118,19 +127,6 @@ const Dashboard = () => {
       </div>
     </motion.div>
   );
-
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    show: {
-      opacity: 1,
-      transition: { staggerChildren: 0.05 },
-    },
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 10 },
-    show: { opacity: 1, y: 0, transition: { duration: 0.4 } },
-  };
 
   return (
     <div 
@@ -170,10 +166,10 @@ const Dashboard = () => {
             </span>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             {/* Sort Dropdown */}
             <div className="relative group">
-              <select 
+              <select aria-label="Sort listed pieces" value={sort} onChange={e => setSort(e.target.value)}
                 className="h-[36px] pl-4 pr-10 bg-transparent border rounded-none text-[9px] uppercase tracking-[0.15em] font-bold focus:outline-none transition-colors appearance-none cursor-pointer min-w-[150px]"
                 style={{ borderColor: tokens.outlineVariant, color: tokens.onSurface }}
                 onMouseEnter={(e) => e.target.style.borderColor = tokens.primary}
@@ -189,21 +185,16 @@ const Dashboard = () => {
               </div>
             </div>
 
-            {/* Filter Button */}
-            <button 
-              className="h-[36px] w-[36px] bg-transparent border rounded-none flex items-center justify-center transition-colors group"
-              style={{ borderColor: tokens.outlineVariant, color: tokens.onSurface }}
-              onMouseEnter={(e) => { e.currentTarget.style.borderColor = tokens.primary; e.currentTarget.style.color = tokens.primary; }}
-              onMouseLeave={(e) => { e.currentTarget.style.borderColor = tokens.outlineVariant; e.currentTarget.style.color = tokens.onSurface; }}
-            >
-              <Filter size={14} strokeWidth={1.5} className="group-hover:text-current" />
-            </button>
+            <select aria-label="Listing status" value={status} onChange={e => setStatus(e.target.value)} className="border p-2 text-xs">
+              <option value="all">All listings</option><option value="active">Active</option><option value="draft">Drafts</option>
+            </select>
           </div>
         </div>
 
         {/* Sections for Draft and Active Products */}
-        {products.length > 0 ? (
+        {loading ? <Skeleton type="grid" label="Loading listings"/> : error ? <ShopState title="We couldn’t load your listings" retry={retry}/> : products.length > 0 ? (
           <div className="space-y-16">
+            {!activeProducts.length && !draftProducts.length && <ShopState title="No listings match this filter"><button className="text-link" onClick={() => setStatus("all")}>Show all listings</button></ShopState>}
             {draftProducts.length > 0 && (
               <div>
                 <h2 
@@ -238,7 +229,7 @@ const Dashboard = () => {
           <motion.div 
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.8, ease: "easeOut" }}
+            transition={{ duration: 0.4, ease: "easeOut" }}
             className="flex-1 flex flex-col items-center justify-center gap-6 py-32"
           >
             <p
@@ -268,59 +259,7 @@ const Dashboard = () => {
           </div>
         )}
 
-        {/* Delete Confirmation Modal */}
-        {deleteModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/20 backdrop-blur-sm" onClick={() => setDeleteModalOpen(false)}>
-            <motion.div 
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="p-8 max-w-sm w-full shadow-2xl"
-              style={{ backgroundColor: tokens.surface, border: `1px solid ${tokens.outlineVariant}` }}
-            >
-              <h3 
-                className="text-2xl mb-3 leading-tight" 
-                style={{ fontFamily: "'Cormorant Garamond', serif", color: tokens.onSurface }}
-              >
-                Delete Piece
-              </h3>
-              <p 
-                className="text-xs mb-8 leading-relaxed" 
-                style={{ color: tokens.onSurfaceVariant }}
-              >
-                Are you sure you want to permanently remove this piece from your archive? This action cannot be undone.
-              </p>
-              
-              <div className="flex flex-col sm:flex-row gap-3">
-                <button
-                  className="w-full py-3.5 text-[10px] uppercase tracking-[0.2em] font-bold border transition-colors flex items-center justify-center"
-                  style={{ borderColor: tokens.outlineVariant, color: tokens.onSurface }}
-                  onMouseEnter={(e) => { e.currentTarget.style.borderColor = tokens.primary; e.currentTarget.style.color = tokens.primary; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.borderColor = tokens.outlineVariant; e.currentTarget.style.color = tokens.onSurface; }}
-                  onClick={() => {
-                    setDeleteModalOpen(false);
-                    setProductToDelete(null);
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="w-full py-3.5 text-[10px] uppercase tracking-[0.2em] font-bold transition-colors flex items-center justify-center text-white"
-                  style={{ backgroundColor: "#ef4444" }}
-                  onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "#dc2626"; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "#ef4444"; }}
-                  onClick={() => {
-                    handleDeleteProduct(productToDelete);
-                    setDeleteModalOpen(false);
-                    setProductToDelete(null);
-                  }}
-                >
-                  Delete
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
+        {deleteModalOpen && <ConfirmDialog title="Delete piece?" onClose={() => setDeleteModalOpen(false)} onConfirm={() => handleDeleteProduct(productToDelete)}>This piece will be permanently removed from your archive.</ConfirmDialog>}
       </div>
     </div>
   );

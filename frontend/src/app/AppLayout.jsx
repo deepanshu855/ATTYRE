@@ -1,22 +1,14 @@
-import React, { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Nav from "../features/shared/components/Nav";
 import Footer from "../features/shared/components/Footer";
+import { Skeleton } from "../features/shared/components/ShopState";
 
-const AppLayout = () => {
-  const { pathname } = useLocation();
-
+export default function AppLayout() {
+  const { pathname, search, hash } = useLocation();
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
-
-  return (
-    <>
-      <Nav />
-      <Outlet />
-      <Footer />
-    </>
-  );
-};
-
-export default AppLayout;
+    if (hash === "#selection") document.getElementById("selection")?.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [pathname, search, hash]);
+  return <><Nav/><div id="content" tabIndex="-1"><Suspense fallback={<Skeleton label="Opening page"/>}><Outlet/></Suspense></div><Footer/></>;
+}

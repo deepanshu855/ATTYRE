@@ -1,5 +1,9 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useResource } from "../../shared/useResource";
+import { ShopState, Skeleton } from "../../shared/components/ShopState";
+import ConfirmDialog from "../../shared/components/ConfirmDialog";
+import { useImagePreviews } from "../hooks/useImagePreviews";
+import React, { useState, useCallback, useRef } from "react";
+import { useParams } from "react-router-dom";
 import { useProducts } from "../hooks/useProducts.js";
 import { useSelector } from "react-redux";
 import {
@@ -26,7 +30,7 @@ const tokens = {
   onSurface: "#1b1c1a",
   onSurfaceVariant: "#4d463a",
   secondary: "#7A6E63",
-  muted: "#B5ADA3",
+  muted: "#70685e",
   primary: "#C9A96E",
   primaryDark: "#745a27",
   outlineVariant: "#d0c5b5",
@@ -34,8 +38,11 @@ const tokens = {
 };
 
 const SellerProductDetails = () => {
-  const { id } = useParams();
-  const navigate = useNavigate();
+  const {id} = useParams();
+  return <SellerPiece key={id} id={id}/>;
+};
+
+function SellerPiece({id}) {
   const { handleGetProductDetails, handleAddVariant, handleDeleteVariant } = useProducts();
   const product = useSelector((state) => state.product.product);
 
@@ -46,7 +53,8 @@ const SellerProductDetails = () => {
   const [variantToDelete, setVariantToDelete] = useState(null);
 
   // Form state
-  const [images, setImages] = useState([]);
+  const {images, setImages, onDrop} = useImagePreviews(7);
+  const [saving,setSaving] = useState(false);
   const [stock, setStock] = useState("");
   const [priceAmount, setPriceAmount] = useState("");
   const [priceCurrency, setPriceCurrency] = useState("INR");
@@ -54,21 +62,14 @@ const SellerProductDetails = () => {
 
   const addVariantRef = useRef(null);
 
-  useEffect(() => {
-    handleGetProductDetails(id);
-  }, [id]);
-
-  const onDrop = useCallback((acceptedFiles) => {
-    const newImages = acceptedFiles.map((file) => ({
-      file,
-      preview: URL.createObjectURL(file),
-    }));
-    setImages((prev) => [...prev, ...newImages].slice(0, 7));
-  }, []);
+  const request = useCallback(signal => handleGetProductDetails(id, signal), [id,handleGetProductDetails]);
+  const {loading, error, retry} = useResource(request);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     accept: { "image/*": [] },
+    maxSize: 5 * 1024 * 1024,
+    onDropRejected: () => toast.error("Choose up to seven images under 5 MB each."),
     maxFiles: 7,
   });
 
@@ -117,7 +118,11 @@ const SellerProductDetails = () => {
       data.append("images", img.file);
     });
 
-    await handleAddVariant(id, data);
+    if (saving) return;
+    setSaving(true);
+    try { await handleAddVariant(id, data); }
+    catch { return; }
+    finally { setSaving(false); }
 
     setShowAddVariant(false);
     setImages([]);
@@ -141,13 +146,8 @@ const SellerProductDetails = () => {
     }
   };
 
-  if (!product) {
-    return (
-      <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: tokens.surface }}>
-        <div className="w-10 h-10 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: tokens.primary }}></div>
-      </div>
-    );
-  }
+  if (error) return <ShopState title="We couldn’t load this piece" retry={retry}/>;
+  if (loading || product?._id !== id) return <div className="shop-shell"><Skeleton type="detail" count={1} label="Loading product"/></div>;
 
   return (
     <div 
@@ -158,14 +158,14 @@ const SellerProductDetails = () => {
         {/* --- Top Section: Product Details --- */}
         <section className="flex flex-col md:flex-row gap-12 lg:gap-20 items-start">
           {/* Left: Image Swiper with Vertical Thumbnails */}
-          <div className="w-full md:w-[480px] shrink-0 flex gap-4">
+          <div className="w-full md:w-[43%] shrink-0 flex gap-4">
             {/* Vertical Thumbnails */}
             {product.images && product.images.length > 1 && (
               <div className="flex flex-col gap-3 overflow-y-auto max-h-[500px] pr-1 custom-scrollbar w-[70px] shrink-0">
                 {product.images.map((img, idx) => (
                   <button
                     key={idx}
-                    onClick={() => setCurrentImageIdx(idx)}
+                    aria-label={"Show image " + (idx + 1)} onClick={() => setCurrentImageIdx(idx)}
                     className="w-full aspect-[4/5] shrink-0 overflow-hidden border transition-all rounded-none"
                     style={{ 
                       borderColor: idx === currentImageIdx ? tokens.primary : 'transparent',
@@ -206,13 +206,13 @@ const SellerProductDetails = () => {
                   {product.images.length > 1 && (
                     <div className="absolute inset-0 flex items-center justify-between p-4 opacity-0 hover:opacity-100 transition-opacity duration-300">
                       <button
-                        onClick={prevImage}
+                        aria-label="Previous image" onClick={prevImage}
                         className="w-10 h-10 bg-white/90 backdrop-blur-sm hover:bg-white text-black rounded-none flex items-center justify-center transition-transform hover:scale-105"
                       >
                         <ChevronLeft size={20} strokeWidth={1.5} />
                       </button>
                       <button
-                        onClick={nextImage}
+                        aria-label="Next image" onClick={nextImage}
                         className="w-10 h-10 bg-white/90 backdrop-blur-sm hover:bg-white text-black rounded-none flex items-center justify-center transition-transform hover:scale-105"
                       >
                         <ChevronRight size={20} strokeWidth={1.5} />
@@ -271,7 +271,7 @@ const SellerProductDetails = () => {
                   setTimeout(() => {
                     if (addVariantRef.current) {
                       addVariantRef.current.scrollIntoView({
-                        behavior: "smooth",
+                        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
                         block: "start",
                       });
                     }
@@ -296,12 +296,12 @@ const SellerProductDetails = () => {
                 style={{ backgroundColor: tokens.surfaceLowest, borderColor: tokens.outlineVariant }}
               >
                 {/* Delete Variant Button */}
-                <button
+                <button aria-label={"Delete variant " + (idx + 1)}
                   onClick={() => {
                     setVariantToDelete(variant._id);
                     setDeleteVariantModalOpen(true);
                   }}
-                  className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-red-50 text-red-500 opacity-0 group-hover:opacity-100 transition-all hover:bg-red-500 hover:text-white"
+                  className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-red-50 text-red-500 opacity-100 md:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all hover:bg-red-500 hover:text-white"
                 >
                   <Trash2 size={14} strokeWidth={2} />
                 </button>
@@ -377,7 +377,7 @@ const SellerProductDetails = () => {
                     New Configuration
                   </h3>
                   <button
-                    onClick={() => setShowAddVariant(false)}
+                    aria-label="Close new configuration" onClick={() => setShowAddVariant(false)}
                     className="p-2 transition-colors hover:opacity-50"
                     style={{ color: tokens.onSurface }}
                   >
@@ -401,7 +401,7 @@ const SellerProductDetails = () => {
                           type="number"
                           min="0"
                           step="0.01"
-                          value={priceAmount}
+                          aria-label="Variant price" value={priceAmount}
                           onChange={(e) => setPriceAmount(e.target.value)}
                           className="w-full h-[48px] px-4 bg-transparent border text-[12px] focus:outline-none transition-all rounded-none"
                           style={{ borderColor: tokens.outlineVariant, color: tokens.onSurface }}
@@ -416,7 +416,7 @@ const SellerProductDetails = () => {
                         </label>
                         <div className="relative group">
                           <select
-                            value={priceCurrency}
+                            aria-label="Currency" value={priceCurrency}
                             onChange={(e) => setPriceCurrency(e.target.value)}
                             className="w-full h-[48px] pl-4 pr-10 bg-transparent border text-[11px] font-bold tracking-[0.1em] focus:outline-none transition-all appearance-none cursor-pointer rounded-none"
                             style={{ borderColor: tokens.outlineVariant, color: tokens.onSurface }}
@@ -440,7 +440,7 @@ const SellerProductDetails = () => {
                         <input
                           type="number"
                           min="0"
-                          value={stock}
+                          aria-label="Stock" value={stock}
                           onChange={(e) => setStock(e.target.value)}
                           className="w-full h-[48px] px-4 bg-transparent border text-[12px] focus:outline-none transition-all rounded-none"
                           style={{ borderColor: tokens.outlineVariant, color: tokens.onSurface }}
@@ -476,17 +476,17 @@ const SellerProductDetails = () => {
                           {attributes.map((attr, idx) => (
                             <div
                               key={idx}
-                              className="flex items-center gap-4 p-4 border rounded-none"
+                              className="flex flex-wrap items-center gap-2 p-3 border rounded-none"
                               style={{ backgroundColor: tokens.surfaceHigh, borderColor: tokens.outlineVariant }}
                             >
                               <input
                                 type="text"
-                                placeholder="Key (e.g. Size)"
+                                aria-label="Attribute name" placeholder="Key (e.g. Size)"
                                 value={attr.key}
                                 onChange={(e) =>
                                   handleAttributeChange(idx, "key", e.target.value)
                                 }
-                                className="w-1/2 bg-transparent border-b px-2 py-2 text-[12px] focus:outline-none transition-all"
+                                className="min-w-0 flex-1 bg-transparent border-b px-2 py-2 text-[12px] focus:outline-none transition-all"
                                 style={{ borderColor: tokens.outlineVariant, color: tokens.onSurface }}
                                 onFocus={(e) => e.target.style.borderColor = tokens.primary}
                                 onBlur={(e) => e.target.style.borderColor = tokens.outlineVariant}
@@ -494,12 +494,12 @@ const SellerProductDetails = () => {
                               />
                               <input
                                 type="text"
-                                placeholder="Value (e.g. Medium)"
+                                aria-label="Attribute value" placeholder="Value (e.g. Medium)"
                                 value={attr.value}
                                 onChange={(e) =>
                                   handleAttributeChange(idx, "value", e.target.value)
                                 }
-                                className="w-1/2 bg-transparent border-b px-2 py-2 text-[12px] focus:outline-none transition-all"
+                                className="min-w-0 flex-1 bg-transparent border-b px-2 py-2 text-[12px] focus:outline-none transition-all"
                                 style={{ borderColor: tokens.outlineVariant, color: tokens.onSurface }}
                                 onFocus={(e) => e.target.style.borderColor = tokens.primary}
                                 onBlur={(e) => e.target.style.borderColor = tokens.outlineVariant}
@@ -507,7 +507,7 @@ const SellerProductDetails = () => {
                               />
                               <button
                                 type="button"
-                                onClick={() => handleRemoveAttribute(idx)}
+                                aria-label="Remove attribute" onClick={() => handleRemoveAttribute(idx)}
                                 className="p-2 hover:opacity-60 transition-opacity"
                                 style={{ color: tokens.onSurfaceVariant }}
                               >
@@ -575,7 +575,7 @@ const SellerProductDetails = () => {
                             <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
                               <button
                                 type="button"
-                                onClick={(e) => removeImage(e, i)}
+                                aria-label="Remove image" onClick={(e) => removeImage(e, i)}
                                 className="w-6 h-6 flex items-center justify-center bg-white/90 backdrop-blur-sm rounded-full text-black hover:bg-white hover:text-red-500 transition-all duration-300"
                               >
                                 <X size={12} strokeWidth={2} />
@@ -588,7 +588,7 @@ const SellerProductDetails = () => {
 
                     <div className="mt-auto pt-6 border-t" style={{ borderColor: tokens.outlineVariant }}>
                       <button
-                        type="submit"
+                        type="submit" disabled={saving}
                         className="w-full h-[54px] flex items-center justify-center gap-3 text-[10px] uppercase tracking-[0.25em] font-bold transition-all duration-300 group"
                         style={{ backgroundColor: tokens.onSurface, color: tokens.surfaceLowest }}
                         onMouseEnter={(e) => {
@@ -598,7 +598,7 @@ const SellerProductDetails = () => {
                           e.currentTarget.style.backgroundColor = tokens.onSurface;
                         }}
                       >
-                        Save Configuration
+                        {saving ? "Saving…" : "Save configuration"}
                         <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-300 group-hover:translate-x-1" />
                       </button>
                     </div>
@@ -610,60 +610,10 @@ const SellerProductDetails = () => {
         </AnimatePresence>
       </div>
 
-      {/* Delete Variant Confirmation Modal */}
-      {deleteVariantModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/20 backdrop-blur-sm" onClick={() => setDeleteVariantModalOpen(false)}>
-          <motion.div 
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            onClick={(e) => e.stopPropagation()}
-            className="p-8 max-w-sm w-full shadow-2xl"
-            style={{ backgroundColor: tokens.surface, border: `1px solid ${tokens.outlineVariant}` }}
-          >
-            <h3 
-              className="text-2xl mb-3 leading-tight" 
-              style={{ fontFamily: "'Cormorant Garamond', serif", color: tokens.onSurface }}
-            >
-              Delete Variant
-            </h3>
-            <p 
-              className="text-xs mb-8 leading-relaxed" 
-              style={{ color: tokens.onSurfaceVariant }}
-            >
-              Are you sure you want to permanently remove this variant from this piece? This action cannot be undone.
-            </p>
-            
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                className="w-full py-3.5 text-[10px] uppercase tracking-[0.2em] font-bold border transition-colors flex items-center justify-center"
-                style={{ borderColor: tokens.outlineVariant, color: tokens.onSurface }}
-                onMouseEnter={(e) => { e.currentTarget.style.borderColor = tokens.primary; e.currentTarget.style.color = tokens.primary; }}
-                onMouseLeave={(e) => { e.currentTarget.style.borderColor = tokens.outlineVariant; e.currentTarget.style.color = tokens.onSurface; }}
-                onClick={() => {
-                  setDeleteVariantModalOpen(false);
-                  setVariantToDelete(null);
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                className="w-full py-3.5 text-[10px] uppercase tracking-[0.2em] font-bold transition-colors flex items-center justify-center text-white"
-                style={{ backgroundColor: "#ef4444" }}
-                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "#dc2626"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "#ef4444"; }}
-                onClick={async () => {
-                  await handleDeleteVariant(product._id, variantToDelete);
-                  await handleGetProductDetails(id);
-                  setDeleteVariantModalOpen(false);
-                  setVariantToDelete(null);
-                }}
-              >
-                Delete
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      )}
+      {deleteVariantModalOpen && <ConfirmDialog title="Delete variant?" onClose={() => setDeleteVariantModalOpen(false)} onConfirm={async () => {
+        await handleDeleteVariant(product._id, variantToDelete);
+        retry();
+      }}>This variant will be permanently removed from the piece.</ConfirmDialog>}
     </div>
   );
 };

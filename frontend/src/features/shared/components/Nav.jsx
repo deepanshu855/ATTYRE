@@ -1,215 +1,74 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useSelector, useDispatch } from 'react-redux';
-import { Search, Heart, ShoppingCart, User, Menu, X, LayoutDashboard, PlusSquare, LogOut } from 'lucide-react';
-import { setUser } from '../../auth/auth.slice';
-import { useAuth } from '../../auth/hooks/useAuth';
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { Heart, Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
+import { useAuth } from "../../auth/hooks/useAuth";
 
-const tokens = {
-  surface: "#fbf9f6",
-  surfaceLow: "#f5f3f0",
-  surfaceLowest: "#ffffff",
-  surfaceHigh: "#eae8e5",
-  surfaceHighest: "#e4e2df",
-  onSurface: "#1b1c1a",
-  onSurfaceVariant: "#4d463a",
-  secondary: "#7A6E63",
-  muted: "#B5ADA3",
-  primary: "#C9A96E",
-  primaryDark: "#745a27",
-  outlineVariant: "#d0c5b5",
-  outline: "#7f7668",
-};
-
-const Nav = () => {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  
-  const user = useSelector((state) => state.auth.user);
-  const dispatch = useDispatch();
+export default function Nav() {
+  const user = useSelector(state => state.auth.user);
+  const location = useLocation();
   const navigate = useNavigate();
-
-  const {handleLogout}=useAuth();
-
-  const logoutSubmit=()=>{
-    handleLogout();
-    navigate("/")
+  const { handleLogout } = useAuth();
+  const [panel, setPanel] = useState("");
+  const header = useRef(null);
+  const trigger = useRef(null);
+  useEffect(() => { setPanel(""); }, [location.key]);
+  useEffect(() => {
+    if (!panel) return;
+    const onKey = event => {
+      if (event.key === "Escape") { setPanel(""); trigger.current?.focus(); }
+    };
+    const outside = event => { if (!header.current?.contains(event.target)) setPanel(""); };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [panel]);
+  function toggle(event, name) {
+    trigger.current = event.currentTarget;
+    setPanel(panel === name ? "" : name);
   }
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/products?search=${encodeURIComponent(searchQuery)}`);
-      setIsSearchOpen(false);
-      setSearchQuery("");
-    }
-  };
-
-  return (
-    <>
-      <link
-        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Inter:wght@300;400;500;600&display=swap"
-        rel="stylesheet"
-      />
-      <nav 
-        className="sticky top-0 z-50 w-full transition-all duration-300" 
-        style={{ 
-          backgroundColor: tokens.surface, 
-          borderBottom: `1px solid ${tokens.surfaceHighest}`,
-          fontFamily: "'Inter', sans-serif"
-        }}
-      >
-        <div className="max-w-7xl mx-auto px-8 lg:px-16 xl:px-24 h-24 flex items-center justify-between">
-          {/* Left: Logo */}
-          <Link 
-            to="/" 
-            className="text-3xl font-light tracking-[0.25em] uppercase" 
-            style={{ fontFamily: "'Cormorant Garamond', serif", color: tokens.primaryDark }}
-          >
-            ATTYRE
-          </Link>
-
-          {/* Right side icons Desktop */}
-          <div className="hidden md:flex items-center gap-8">
-            {/* Seller Links */}
-            {user?.role === "seller" && (
-              <div className="flex items-center gap-6 mr-4 border-r pr-8" style={{ borderColor: tokens.surfaceHighest }}>
-                <Link to="/seller/dashboard" className="flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] font-medium transition-opacity hover:opacity-60" style={{ color: tokens.onSurface }}>
-                  <LayoutDashboard size={14} strokeWidth={1.5} /> Dashboard
-                </Link>
-                <Link to="/seller/create" className="flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] font-medium transition-opacity hover:opacity-60" style={{ color: tokens.onSurface }}>
-                  <PlusSquare size={14} strokeWidth={1.5} /> Create
-                </Link>
-              </div>
-            )}
-
-            {/* Search */}
-            <div className="relative flex items-center">
-              {isSearchOpen ? (
-                <form onSubmit={handleSearch} className="flex items-center">
-                  <input
-                    type="text"
-                    autoFocus
-                    placeholder="Search..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onBlur={() => !searchQuery && setIsSearchOpen(false)}
-                    className="bg-transparent outline-none text-[11px] uppercase tracking-widest pb-1 px-2 w-48 transition-all"
-                    style={{ 
-                      borderBottom: `1px solid ${tokens.outlineVariant}`, 
-                      color: tokens.onSurface, 
-                    }}
-                  />
-                  <button type="submit" className="transition-opacity hover:opacity-60 ml-3" style={{ color: tokens.onSurface }} onMouseDown={(e) => e.preventDefault()}>
-                    <Search size={18} strokeWidth={1.5} />
-                  </button>
-                </form>
-              ) : (
-                <button onClick={() => setIsSearchOpen(true)} className="transition-opacity hover:opacity-60" style={{ color: tokens.onSurface }}>
-                  <Search size={18} strokeWidth={1.5} />
-                </button>
-              )}
-            </div>
-
-            {user?.role === "buyer" && <Link to="/wishlist" aria-label="My wishlist" title="My wishlist"><Heart size={18} strokeWidth={1.5} /></Link>}
-            {user && <Link to="/orders" className="text-[10px] uppercase tracking-widest">My orders</Link>}
-
-            {/* Cart */}
-            <Link to="/cart" aria-label="Cart" title="Cart" className="transition-opacity hover:opacity-60 relative" style={{ color: tokens.onSurface }}>
-              <ShoppingCart size={18} strokeWidth={1.5} />
-            </Link>
-
-            {/* Auth / Avatar */}
-            {user ? (
-              <div className="relative group">
-                <div 
-                  className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer uppercase text-[10px] tracking-[0.2em] font-medium transition-colors" 
-                  style={{ backgroundColor: tokens.surfaceHigh, color: tokens.onSurface }}
-                >
-                  {user.fullName ? user.fullName.charAt(0) : <User size={14} strokeWidth={1.5} />}
-                </div>
-                
-                {/* Dropdown Menu on Hover */}
-                <div className="absolute right-0 top-full pt-4 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 min-w-48 z-50">
-                  <div className="rounded-sm shadow-sm py-4" style={{ backgroundColor: tokens.surfaceLowest, border: `1px solid ${tokens.surfaceHighest}` }}>
-                    <button 
-                      onClick={logoutSubmit} 
-                      className="w-full px-6 py-2 text-left flex items-center gap-3 text-[10px] uppercase tracking-[0.2em] transition-colors" 
-                      style={{ color: tokens.onSurface }}
-                      onMouseEnter={(e) => e.currentTarget.style.color = tokens.primary}
-                      onMouseLeave={(e) => e.currentTarget.style.color = tokens.onSurface}
-                    >
-                      <LogOut size={14} strokeWidth={1.5} /> Logout
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <Link to="/login" className="text-[10px] uppercase tracking-[0.2em] font-medium transition-opacity hover:opacity-60" style={{ color: tokens.onSurface }}>
-                Sign In
-              </Link>
-            )}
-          </div>
-
-          {/* Mobile menu toggle */}
-          <div className="flex items-center gap-6 md:hidden">
-            <Link to="/cart" aria-label="Cart" title="Cart" onClick={() => setIsMobileMenuOpen(false)} className="transition-opacity hover:opacity-60" style={{ color: tokens.onSurface }}>
-              <ShoppingCart size={18} strokeWidth={1.5} />
-            </Link>
-            <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="transition-opacity hover:opacity-60" style={{ color: tokens.onSurface }}>
-              {isMobileMenuOpen ? <X size={22} strokeWidth={1.5} /> : <Menu size={22} strokeWidth={1.5} />}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Menu */}
-        <div 
-          className={`md:hidden absolute top-full left-0 w-full shadow-lg transition-all duration-500 ease-[0.25,0.46,0.45,0.94] overflow-hidden ${isMobileMenuOpen ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'}`} 
-          style={{ backgroundColor: tokens.surface, borderBottom: isMobileMenuOpen ? `1px solid ${tokens.surfaceHighest}` : 'none' }}
-        >
-          <div className="px-8 py-8 flex flex-col gap-8">
-            <form onSubmit={handleSearch} className="flex items-center pb-3" style={{ borderBottom: `1px solid ${tokens.surfaceHighest}` }}>
-              <button type="submit" className="transition-opacity hover:opacity-60 mr-4">
-                <Search size={16} strokeWidth={1.5} style={{ color: tokens.muted }} />
-              </button>
-              <input
-                type="text"
-                placeholder="Search..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-transparent outline-none text-[11px] uppercase tracking-[0.2em] w-full"
-                style={{ color: tokens.onSurface }}
-              />
-            </form>
-
-            {user?.role === "seller" && (
-              <div className="flex flex-col gap-6 pb-6" style={{ borderBottom: `1px solid ${tokens.surfaceHighest}` }}>
-                <Link to="/seller/dashboard" onClick={() => setIsMobileMenuOpen(false)} className="text-[10px] uppercase tracking-[0.2em] font-medium flex items-center gap-4" style={{ color: tokens.onSurface }}>
-                  <LayoutDashboard size={16} strokeWidth={1.5} /> Seller Dashboard
-                </Link>
-                <Link to="/seller/create" onClick={() => setIsMobileMenuOpen(false)} className="text-[10px] uppercase tracking-[0.2em] font-medium flex items-center gap-4" style={{ color: tokens.onSurface }}>
-                  <PlusSquare size={16} strokeWidth={1.5} /> Create Product
-                </Link>
-              </div>
-            )}
-
-            {user?.role === "buyer" && <Link to="/wishlist" onClick={() => setIsMobileMenuOpen(false)} className="text-[10px] uppercase tracking-widest">My wishlist</Link>}
-            {user && <Link to="/orders" onClick={() => setIsMobileMenuOpen(false)} className="text-[10px] uppercase tracking-widest">My orders</Link>}
-            {user ? (
-              <button onClick={() => { logoutSubmit(); setIsMobileMenuOpen(false); }} className="text-[10px] uppercase tracking-[0.2em] font-medium flex items-center gap-4" style={{ color: tokens.onSurface }}>
-                <LogOut size={16} strokeWidth={1.5} /> Logout
-              </button>
-            ) : (
-              <Link to="/login" onClick={() => setIsMobileMenuOpen(false)} className="text-[10px] uppercase tracking-[0.2em] font-medium" style={{ color: tokens.onSurface }}>
-                Sign In
-              </Link>
-            )}
-          </div>
-        </div>
-      </nav>
-    </>
-  );
-};
-
-export default Nav;
+  return <header className="masthead" ref={header}>
+    <a className="skip-link" href="#content">Skip to content</a>
+    <nav className="nav-inner" aria-label="Main navigation">
+      <div className="nav-left">
+        <button className="icon-button mobile-toggle" aria-label="Navigation menu" aria-expanded={panel === "menu"} onClick={e => toggle(e,"menu")}><Menu/></button>
+        <NavLink className="desk-link" to="/products">Collection</NavLink>
+        <Link className="desk-link" to="/#selection">The edit</Link>
+      </div>
+      <Link className="wordmark" aria-label="Attyre home" to="/">ATTYRE</Link>
+      <div className="nav-right">
+        <button className="icon-button" aria-label="Open search" aria-expanded={panel === "search"} onClick={e => toggle(e,"search")}><Search/></button>
+        {user?.role === "buyer" && <Link className="icon-button desk-link" to="/wishlist" aria-label="My wishlist"><Heart/></Link>}
+        <button className="icon-button desk-link" aria-label="Account menu" aria-expanded={panel === "account"} onClick={e => toggle(e,"account")}><UserRound/></button>
+        <Link className="icon-button" to="/cart" aria-label="Shopping bag"><ShoppingBag/></Link>
+      </div>
+    </nav>
+    {panel && <div className="nav-panel">
+      <div className="panel-inner">
+        {panel === "search" ? <form role="search" className="search-line" onSubmit={e => {
+          e.preventDefault();
+          const query = new FormData(e.currentTarget).get("search").trim();
+          navigate(query ? "/products?search=" + encodeURIComponent(query) : "/products");
+          setPanel("");
+        }}>
+          <input autoFocus type="search" name="search" aria-label="Search products" placeholder="Search products"/>
+          <button aria-label="Submit search"><Search size={18}/></button>
+        </form> : <div className="panel-links">
+          {panel === "menu" && <Link to="/products">Shop the collection</Link>}
+          {user ? <>
+            <Link to="/account">My account</Link><Link to="/orders">My orders</Link>
+            {user.role === "buyer" && <Link to="/wishlist">My wishlist</Link>}
+            {user.role === "seller" && <><Link to="/seller/dashboard">Seller dashboard</Link><Link to="/seller/create">Create product</Link></>}
+            <button onClick={async () => { if (await handleLogout()) { setPanel(""); navigate("/"); } }}>Sign out</button>
+          </> : <><Link to="/login">Sign in</Link><Link to="/register">Create account</Link></>}
+        </div>}
+        <button className="icon-button" aria-label="Close panel" onClick={() => { setPanel(""); trigger.current?.focus(); }}><X/></button>
+      </div>
+    </div>}
+  </header>;
+}

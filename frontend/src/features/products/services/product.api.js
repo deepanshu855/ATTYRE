@@ -10,12 +10,12 @@ export const createProduct = async (formData) => {
   return response.data;
 };
 
-export const getSellerProducts = async () => {
-  const response = await instance.get("/seller");
+export const getSellerProducts = async (signal) => {
+  const response = await instance.get("/seller", {signal});
   return response.data;
 };
 
-export const getAllProducts = async (search, sort, page, limit) => {
+export const getAllProducts = async (search, sort, page, limit, signal) => {
   const params = new URLSearchParams();
   if (search) params.append("search", search);
   if (sort && sort !== "relevance") params.append("sort", sort);
@@ -23,12 +23,16 @@ export const getAllProducts = async (search, sort, page, limit) => {
   if (limit) params.append("limit", limit);
   
   const queryString = params.toString();
-  const response = await instance.get(queryString ? `/?${queryString}` : "/");
-  return response.data;
+  const response = await instance.get(queryString ? `/?${queryString}` : "/", { signal });
+  const data = response.data;
+  const products = data?.products ?? data?.searchProducts;
+  if (!Array.isArray(products)) throw new Error("Invalid collection response");
+  return { ...data, products };
 };
 
-export const getProductDetails = async (productId) => {
-  const response = await instance.get(`/${productId}`);
+export const getProductDetails = async (productId, signal) => {
+  const response = await instance.get(`/${productId}`, { signal });
+  if (!response.data?.product?._id) throw new Error("Invalid product response");
   return response.data;
 };
 
@@ -52,7 +56,7 @@ export const deleteVariant= async(productId, variantId)=> {
   return response.data;
 }
 
-export const productRecommendation=async(productId)=>{
-  const response= await instance.get(`/${productId}/recommendations`);
+export const productRecommendation=async(productId, signal)=>{
+  const response= await instance.get(`/${productId}/recommendations`, { signal });
   return response.data;
 }

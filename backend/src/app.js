@@ -2,7 +2,7 @@ import express from "express";
 import errorHandler from "./middlewares/error.middleware.js";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
-// import cors from "cors";
+import mongoose from "mongoose";
 import passport from "passport";
 import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 import { config } from "./config/config.js";
@@ -18,7 +18,10 @@ app.post("/api/orders/webhook", express.raw({ type: "application/json" }), payme
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-app.use(morgan("dev", { skip: req => req.path === "/api/auth/google/callback" }));
+if (config.NODE_ENV !== "production") {
+  app.use(morgan("dev", { skip: req => req.path === "/api/auth/google/callback" }));
+}
+app.get("/api/health", (_req, res) => res.sendStatus(mongoose.connection.readyState === 1 ? 200 : 503));
 
 // Google OAuth Strategy
 app.use(passport.initialize());
